@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.ui.MainActivity
 
@@ -44,6 +45,7 @@ object TestNotifier {
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_notify)
+            .setColor(ContextCompat.getColor(context, R.color.md_primary))
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))

@@ -5,6 +5,9 @@
     <!-- Android 13+ 테스트 알림 발송 권한 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 기기 캘린더(구글 일정 포함)를 앱 달력에 함께 표시: 읽기 전용, 사용자가 연결할 때 요청 -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+
     <!-- Android 11+ 패키지 가시성: 수집 대상 앱 목록 / 캘린더 앱 -->
     <queries>
         <intent>

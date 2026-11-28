@@ -2,7 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
+    android:orientation="vertical">
+
+    <TextView
+        android:id="@+id/groupHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:accessibilityHeading="true"
+        android:paddingStart="4dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="6dp"
+        android:textAppearance="@style/TextAppearance.SmartNoti.Section" />
+
+<LinearLayout
+    android:id="@+id/appRow"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@color/md_card"
+    android:foreground="?attr/selectableItemBackground"
     android:gravity="center_vertical"
     android:minHeight="60dp"
     android:orientation="horizontal"
@@ -46,4 +63,5 @@
         android:layout_height="wrap_content"
         android:clickable="false"
         android:focusable="false" />
+</LinearLayout>
 </LinearLayout>

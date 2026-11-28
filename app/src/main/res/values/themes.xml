@@ -8,6 +8,8 @@
         <item name="colorSecondary">@color/md_secondary</item>
         <item name="colorSecondaryContainer">@color/md_secondary_container</item>
         <item name="colorOnSecondaryContainer">@color/md_on_secondary_container</item>
+        <item name="colorOutline">@color/md_outline</item>
+        <item name="colorOutlineVariant">@color/md_outline_soft</item>
         <item name="android:colorBackground">@color/md_background</item>
         <item name="colorSurface">@color/md_surface</item>
         <item name="android:statusBarColor">@color/md_background</item>
@@ -15,27 +17,66 @@
         <item name="android:windowLightStatusBar">@bool/light_bars</item>
         <item name="android:windowLightNavigationBar">@bool/light_bars</item>
         <item name="materialCardViewStyle">@style/Widget.SmartNoti.Card</item>
+        <!-- 모든 TextView 에 한국어 어절 단위 줄바꿈 (values-v33/styles.xml) -->
+        <item name="android:textViewStyle">@style/Widget.SmartNoti.TextView</item>
     </style>
+
+    <style name="Widget.SmartNoti.TextView" parent="android:Widget.TextView" />
 
     <style name="Widget.SmartNoti.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/md_card</item>
         <item name="strokeColor">@color/md_outline_soft</item>
-        <item name="cardCornerRadius">18dp</item>
+        <item name="cardCornerRadius">14dp</item>
+    </style>
+
+    <!-- ===== 글자 3단계: 제목 / 본문 / 메타 ===== -->
+    <style name="TextAppearance.SmartNoti.CardTitle" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.SmartNoti.Body" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/text_muted</item>
+    </style>
+
+    <!-- 시간, 날짜, 개수: 고정폭 숫자로 줄 맞춤 -->
+    <style name="TextAppearance.SmartNoti.Meta" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textColor">@color/text_muted</item>
+        <item name="android:fontFeatureSettings">tnum</item>
     </style>
 
     <style name="TextAppearance.SmartNoti.Section" parent="TextAppearance.Material3.LabelLarge">
         <item name="android:textColor">@color/text_muted</item>
     </style>
 
+    <!-- 분류 배지: 채운 모양 -->
     <style name="Widget.SmartNoti.Pill" parent="">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:background">@drawable/bg_pill</item>
-        <item name="android:paddingStart">10dp</item>
-        <item name="android:paddingEnd">10dp</item>
-        <item name="android:paddingTop">3dp</item>
-        <item name="android:paddingBottom">3dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
         <item name="android:textSize">12sp</item>
         <item name="android:textStyle">bold</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <!-- 알림 상태(갱신, 등록됨 등): 테두리 배지 -->
+    <style name="Widget.SmartNoti.Pill.Outline">
+        <item name="android:background">@drawable/bg_pill_outline</item>
+    </style>
+
+    <!-- 진행 상태 버튼: 테두리 + 점 아이콘 (분류 배지와 모양으로 구분) -->
+    <style name="Widget.SmartNoti.StatusButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">36dp</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="iconSize">8dp</item>
+        <item name="iconPadding">6dp</item>
     </style>
 </resources>

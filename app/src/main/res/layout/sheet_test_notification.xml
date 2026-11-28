@@ -25,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="작성한 문장이 실제 알림으로 표시되고, 알림 수집 서비스가 받아 알림함에 분석 결과를 보여 줘요."
+            android:text="쓴 문장이 실제 알림으로 뜨고, 알림함에 분석 결과가 정리돼요."
             android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
             android:textColor="@color/text_muted" />
 
@@ -38,7 +38,7 @@
             android:backgroundTint="@color/warn_bg"
             android:drawablePadding="8dp"
             android:padding="12dp"
-            android:text="알림 접근 권한이 꺼져 있어 알림함에 수집되지 않아요. 눌러서 허용하기"
+            android:text="알림 접근이 꺼져 있어 알림함에 들어오지 않아요 · 눌러서 허용"
             android:textAppearance="@style/TextAppearance.Material3.BodySmall"
             android:textColor="@color/warn_fg"
             android:visibility="gone"
@@ -95,10 +95,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="같은 제목의 이전 알림을 갱신 (같은 알림 ID로 전송)" />
+            android:text="앞서 보낸 같은 제목의 알림을 새 내용으로 바꾸기" />
+
+        <TextView
+            android:id="@+id/updateHint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="32dp"
+            android:text="이 예시는 ‘과제 제출’ 알림을 바꿔 보내도록 자동으로 켰어요"
+            android:textAppearance="@style/TextAppearance.Material3.BodySmall"
+            android:textColor="?attr/colorPrimary"
+            android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sendButton"
+            style="@style/Widget.Material3.Button"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="8dp"

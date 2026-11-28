@@ -53,7 +53,8 @@ class TestNotificationSheet : BottomSheetDialogFragment() {
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        presets.forEach { preset ->
+        // 시연 순서대로 앞의 3개만 먼저 보여 주고 나머지는 '더 보기'
+        val extras = presets.mapIndexed { index, preset ->
             val chip = Chip(requireContext()).apply {
                 text = preset.label
                 isCheckable = false
@@ -61,10 +62,21 @@ class TestNotificationSheet : BottomSheetDialogFragment() {
                     binding.titleInput.setText(preset.title)
                     binding.bodyInput.setText(preset.body)
                     binding.updateCheck.isChecked = preset.update
+                    binding.updateHint.visibility = if (preset.update) View.VISIBLE else View.GONE
                 }
+                if (index >= VISIBLE_PRESETS) visibility = View.GONE
             }
             binding.presetGroup.addView(chip)
-        }
+            chip
+        }.drop(VISIBLE_PRESETS)
+        binding.presetGroup.addView(Chip(requireContext()).apply {
+            text = "더 보기"
+            isCheckable = false
+            setOnClickListener {
+                extras.forEach { it.visibility = View.VISIBLE }
+                visibility = View.GONE
+            }
+        })
         if (savedInstanceState == null) {
             binding.titleInput.setText(presets[0].title)
             binding.bodyInput.setText(presets[0].body)
@@ -109,7 +121,7 @@ class TestNotificationSheet : BottomSheetDialogFragment() {
             Toast.makeText(requireContext(), "알림 권한이 꺼져 있어요", Toast.LENGTH_SHORT).show()
             return
         }
-        val msg = if (b.updateCheck.isChecked) "같은 알림을 갱신했어요 (ID $id)" else "테스트 알림을 보냈어요 (ID $id)"
+        val msg = if (b.updateCheck.isChecked) "앞서 보낸 알림을 바꿨어요" else "테스트 알림을 보냈어요"
         Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
         dismiss()
     }
@@ -121,5 +133,6 @@ class TestNotificationSheet : BottomSheetDialogFragment() {
 
     companion object {
         const val TAG = "test_notification"
+        private const val VISIBLE_PRESETS = 3
     }
 }

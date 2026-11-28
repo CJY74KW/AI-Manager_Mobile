@@ -1,44 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Material 3 기본 토큰 (인디고 계열) -->
-    <color name="md_primary">#4F46E5</color>
+    <!--
+        색 역할
+        - primary: 앱(비서)의 목소리. 자동 분석 결과, 등록됨 표시, 주 버튼
+        - cat_*: 분류 (채운 배지)  /  status_*: 진행 상태 (테두리 + 점)
+        - warn: 주의가 필요한 안내 (기한 미확인, 알림 변경)  /  danger: 기한 지남, 삭제
+    -->
+    <color name="md_primary">#24386B</color>
     <color name="md_on_primary">#FFFFFF</color>
-    <color name="md_primary_container">#E2E0FF</color>
-    <color name="md_on_primary_container">#1A1464</color>
-    <color name="md_secondary">#5B5D72</color>
-    <color name="md_secondary_container">#E1E0F9</color>
-    <color name="md_on_secondary_container">#181A2C</color>
-    <color name="md_background">#F7F7FB</color>
-    <color name="md_surface">#F7F7FB</color>
+    <color name="md_primary_container">#DDE4F7</color>
+    <color name="md_on_primary_container">#0F1D40</color>
+    <color name="md_secondary">#555E70</color>
+    <color name="md_secondary_container">#E3E7EF</color>
+    <color name="md_on_secondary_container">#1A2130</color>
+    <color name="md_background">#F4F5F7</color>
+    <color name="md_surface">#F4F5F7</color>
     <color name="md_card">#FFFFFF</color>
-    <color name="md_outline_soft">#E4E4EC</color>
-    <color name="text_muted">#6B6B7B</color>
-    <color name="extract_bg">#F1F0FB</color>
+    <color name="md_outline_soft">#E1E4EA</color>
+    <color name="md_outline">#C3C8D2</color>
+    <color name="text_muted">#5C6472</color>
+    <color name="extract_bg">#E9EEFB</color>
 
-    <!-- 분류 색상 -->
-    <color name="cat_submit">#C2410C</color>
-    <color name="cat_submit_bg">#FFEDD5</color>
-    <color name="cat_schedule">#1D4ED8</color>
-    <color name="cat_schedule_bg">#DBEAFE</color>
-    <color name="cat_request">#7E22CE</color>
-    <color name="cat_request_bg">#F3E8FF</color>
-    <color name="cat_general">#4B5563</color>
-    <color name="cat_general_bg">#E5E7EB</color>
+    <!-- 분류: 채운 배지 -->
+    <color name="cat_submit">#B23B0E</color>
+    <color name="cat_submit_bg">#FDE7DB</color>
+    <color name="cat_schedule">#0A6B76</color>
+    <color name="cat_schedule_bg">#D7F0F2</color>
+    <color name="cat_request">#7338A8</color>
+    <color name="cat_request_bg">#EFE4F8</color>
+    <color name="cat_general">#535A66</color>
+    <color name="cat_general_bg">#E9EBEF</color>
 
-    <!-- 상태 색상 -->
-    <color name="status_todo">#B45309</color>
-    <color name="status_todo_bg">#FEF3C7</color>
-    <color name="status_progress">#1D4ED8</color>
-    <color name="status_progress_bg">#DBEAFE</color>
-    <color name="status_done">#15803D</color>
-    <color name="status_done_bg">#DCFCE7</color>
+    <!-- 진행 상태: 테두리 + 점 (분류 색과 겹치지 않게) -->
+    <color name="status_todo">#5C6472</color>
+    <color name="status_todo_bg">#FFFFFF</color>
+    <color name="status_progress">#24386B</color>
+    <color name="status_progress_bg">#DDE4F7</color>
+    <color name="status_done">#2E7D32</color>
+    <color name="status_done_bg">#E3F2E4</color>
 
-    <!-- 경고 / 기한 -->
-    <color name="warn_fg">#9A3412</color>
-    <color name="warn_bg">#FFF1E6</color>
-    <color name="ok_fg">#15803D</color>
-    <color name="danger">#DC2626</color>
-    <color name="danger_bg">#FEE2E2</color>
+    <!-- 안내 / 기한 -->
+    <color name="warn_fg">#8A4B00</color>
+    <color name="warn_bg">#FFEFD6</color>
+    <color name="ok_fg">#2E7D32</color>
+    <color name="danger">#C62828</color>
+    <color name="danger_bg">#FDE3E3</color>
 
-    <color name="ic_launcher_bg">#4F46E5</color>
+    <color name="ic_launcher_bg">#24386B</color>
 </resources>
