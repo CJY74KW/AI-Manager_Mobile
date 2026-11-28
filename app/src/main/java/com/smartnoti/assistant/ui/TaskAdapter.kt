@@ -32,6 +32,17 @@ class TaskAdapter(
     private val onToggleDone: () -> Unit = {}
 ) : ListAdapter<TaskRow, RecyclerView.ViewHolder>(DIFF) {
 
+    private val highlighted = mutableSetOf<Long>()
+
+    /** 새로 저장된 카드의 테두리를 잠깐 강조해 어디에 생겼는지 보여 준다 */
+    fun highlight(ids: Collection<Long>, recycler: RecyclerView) {
+        highlighted += ids
+        recycler.postDelayed({
+            highlighted -= ids.toSet()
+            currentList.forEachIndexed { i, row -> if (row is TaskRow.Card && row.item.id in ids) notifyItemChanged(i) }
+        }, HIGHLIGHT_MS)
+    }
+
     override fun getItemViewType(position: Int) = if (getItem(position) is TaskRow.Header) TYPE_HEADER else TYPE_CARD
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -127,6 +138,9 @@ class TaskAdapter(
             b.statusButton.contentDescription = "상태: ${item.status.label}. 눌러서 상태 선택"
 
             b.root.alpha = if (done) 0.6f else 1f
+            val strong = item.id in highlighted
+            b.root.strokeWidth = ((if (strong) 2 else 1) * ctx.resources.displayMetrics.density).toInt()
+            b.root.strokeColor = UiColors.color(ctx, if (strong) R.color.md_primary else R.color.md_outline_soft)
             b.root.setOnClickListener { onClick(item) }
             b.statusButton.setOnClickListener { onStatusClick(it, item) }
             b.moreButton.setOnClickListener { onMoreClick(it, item) }
@@ -138,6 +152,7 @@ class TaskAdapter(
 
         private const val TYPE_HEADER = 0
         private const val TYPE_CARD = 1
+        private const val HIGHLIGHT_MS = 2500L
 
         private val DIFF = object : DiffUtil.ItemCallback<TaskRow>() {
             override fun areItemsTheSame(a: TaskRow, b: TaskRow) = when {

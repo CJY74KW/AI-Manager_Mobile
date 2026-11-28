@@ -33,6 +33,7 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     private var filter: TaskStatus? = null
     private var query = ""
     private var doneExpanded = false
+    private var newestCreated = -1L
     private lateinit var repo: Repository
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -63,7 +64,6 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
             filter = selected
             render()
         }
-        binding.emptyIcon.setImageResource(R.drawable.ic_task)
         binding.searchInput.doAfterTextChanged {
             query = it?.toString()?.trim().orEmpty()
             render()
@@ -73,6 +73,11 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repo.tasks.observeAll().collect { list ->
                     all = list
+                    if (newestCreated >= 0) {
+                        val fresh = list.filter { it.createdAt > newestCreated }.map { it.id }
+                        if (fresh.isNotEmpty()) adapter.highlight(fresh, binding.recycler)
+                    }
+                    newestCreated = maxOf(newestCreated, list.maxOfOrNull { it.createdAt } ?: 0L)
                     render()
                 }
             }
@@ -146,7 +151,7 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     private fun confirmDelete(task: TaskItem) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("할 일을 삭제할까요?")
-            .setMessage("‘${task.title}’")
+            .setMessage("‘${task.title}’ 항목이 목록에서 사라져요.")
             .setNegativeButton("취소", null)
             .setPositiveButton("삭제") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch {

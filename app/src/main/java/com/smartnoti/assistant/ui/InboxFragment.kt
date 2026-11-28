@@ -72,8 +72,6 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             render()
         }
 
-        binding.emptyIcon.setImageResource(R.drawable.ic_inbox)
-
         // 좌우로 밀어서 알림 삭제 (되돌리기 가능)
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT) {
             override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, t: RecyclerView.ViewHolder) = false
