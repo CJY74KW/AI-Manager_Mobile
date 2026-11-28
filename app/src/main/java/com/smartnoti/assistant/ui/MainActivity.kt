@@ -3,11 +3,13 @@ package com.smartnoti.assistant.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -18,6 +20,7 @@ import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.NotificationAccess
+import com.smartnoti.assistant.util.Prefs
 import com.smartnoti.assistant.util.TestNotifier
 import kotlinx.coroutines.launch
 
@@ -83,6 +86,7 @@ class MainActivity : AppCompatActivity() {
                 notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             handleIntent(intent)
+            binding.root.post { showIntroOnce() }
         }
     }
 
@@ -107,21 +111,55 @@ class MainActivity : AppCompatActivity() {
         if (tabId == R.id.nav_inbox) {
             inbox?.let { tx.show(it) }
             tasks?.let { tx.hide(it) }
-            binding.toolbar.subtitle = "수집한 알림에서 할 일을 찾아요"
             binding.fab.text = "테스트 알림"
             binding.fab.setIconResource(R.drawable.ic_send)
+            styleFab(secondary = true) // 시연용 기능은 보조 버튼 모양
         } else {
             tasks?.let { tx.show(it) }
             inbox?.let { tx.hide(it) }
-            binding.toolbar.subtitle = "기한이 가까운 순서로 정리했어요"
             binding.fab.text = "할 일 추가"
             binding.fab.setIconResource(R.drawable.ic_add)
+            styleFab(secondary = false)
         }
         tx.commit()
+        binding.fab.extend()
+        applySubtitle()
         // 하단 탭 리스너에서 호출된 경우 다시 선택하면 리스너가 재귀 호출되므로 건너뜀
         if (!fromNav && binding.bottomNav.selectedItemId != tabId) {
             binding.bottomNav.menu.findItem(tabId)?.isChecked = true
         }
+    }
+
+    private val summaries = mutableMapOf<Int, String>()
+
+    /** 각 목록이 자기 요약("검토할 알림 3개")을 알려 주면 현재 탭의 것을 상단 바 부제로 보여 준다 */
+    fun setSummary(tabId: Int, text: String) {
+        summaries[tabId] = text
+        if (tabId == currentTab) applySubtitle()
+    }
+
+    private fun applySubtitle() {
+        binding.toolbar.subtitle = summaries[currentTab]?.ifBlank { null }
+    }
+
+    /** 목록을 아래로 넘기면 버튼을 아이콘만 남겨 카드를 덜 가린다 */
+    fun onListScrolled(dy: Int) {
+        if (dy > 8) binding.fab.shrink() else if (dy < -8) binding.fab.extend()
+    }
+
+    private fun styleFab(secondary: Boolean) {
+        val bg = ContextCompat.getColor(this, if (secondary) R.color.md_card else R.color.md_primary)
+        val fg = ContextCompat.getColor(this, if (secondary) R.color.md_primary else R.color.md_on_primary)
+        binding.fab.backgroundTintList = ColorStateList.valueOf(bg)
+        binding.fab.setTextColor(fg)
+        binding.fab.iconTint = ColorStateList.valueOf(fg)
+    }
+
+    /** 처음 실행할 때 한 번만 두 탭의 관계를 알려 준다 */
+    private fun showIntroOnce() {
+        if (Prefs.introShown(this)) return
+        Prefs.setIntroShown(this)
+        showMessage("알림함에서 확인하고 저장하면 ‘할 일’ 탭에 쌓여요")
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -13,7 +13,8 @@ interface CandidateDao {
     @Query("SELECT * FROM candidates ORDER BY receivedAt DESC")
     fun observeAll(): Flow<List<NotificationCandidate>>
 
-    @Query("SELECT COUNT(*) FROM candidates WHERE registered = 0")
+    /** 아직 처리하지 않은, 할 일이 될 만한 알림 수 (일반 공지는 제외) */
+    @Query("SELECT COUNT(*) FROM candidates WHERE registered = 0 AND category != 'GENERAL'")
     fun observeNewCount(): Flow<Int>
 
     @Query("SELECT * FROM candidates WHERE id = :id")

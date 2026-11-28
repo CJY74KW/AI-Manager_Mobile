@@ -47,6 +47,11 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
         )
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
+        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
+            }
+        })
 
         chips = FilterChips(
             binding.chipGroup,
@@ -107,8 +112,9 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
         chips.updateCounts { key -> all.count { key == null || it.category == key } }
 
         val pending = all.count { !it.registered }
-        b.summaryText.text = if (all.isEmpty()) "" else "검토할 알림 ${pending}개 · 전체 ${all.size}개"
-        b.summaryText.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        (activity as? MainActivity)?.setSummary(
+            R.id.nav_inbox, if (all.isEmpty()) "" else "검토할 알림 ${pending}개 · 전체 ${all.size}개"
+        )
 
         val empty = shown.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE

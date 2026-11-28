@@ -22,6 +22,10 @@ object Prefs {
         sp(context).edit().putStringSet(KEY_PACKAGES, current).apply()
     }
 
+    fun introShown(context: Context): Boolean = sp(context).getBoolean("intro_shown", false)
+
+    fun setIntroShown(context: Context) = sp(context).edit().putBoolean("intro_shown", true).apply()
+
     fun nextTestId(context: Context): Int {
         val id = sp(context).getInt(KEY_LAST_TEST_ID, 1000) + 1
         sp(context).edit().putInt(KEY_LAST_TEST_ID, id).apply()

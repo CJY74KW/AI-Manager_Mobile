@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Repository
@@ -45,6 +46,11 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
         )
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
+        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
+            }
+        })
 
         chips = FilterChips(
             binding.chipGroup,
@@ -107,8 +113,9 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
         chips.updateCounts { key -> all.count { key == null || it.status == key } }
 
         val active = all.count { it.status != TaskStatus.DONE }
-        b.summaryText.text = if (all.isEmpty()) "" else "남은 할 일 ${active}개 · 완료 ${all.size - active}개"
-        b.summaryText.visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
+        (activity as? MainActivity)?.setSummary(
+            R.id.nav_tasks, if (all.isEmpty()) "" else "남은 할 일 ${active}개 · 완료 ${all.size - active}개"
+        )
 
         val empty = shown.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE
