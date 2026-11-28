@@ -55,6 +55,12 @@ class SettingsActivity : AppCompatActivity() {
             onToggle = { entry, selected ->
                 Prefs.setAppSelected(this, entry.packageName, selected)
                 updateAppsSummary()
+            },
+            onFiltered = { count, query ->
+                // 검색 결과가 없으면 목록이 사라진 이유를 알려 준다 (로딩 중에는 표시하지 않음)
+                val noMatch = count == 0 && query.isNotEmpty() && binding.appsProgress.visibility != View.VISIBLE
+                binding.appsEmpty.visibility = if (noMatch) View.VISIBLE else View.GONE
+                binding.appsEmpty.text = "‘$query’와 일치하는 앱이 없어요"
             }
         )
         binding.appsRecycler.layoutManager = LinearLayoutManager(this)
@@ -112,7 +118,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
             }
             binding.appsProgress.visibility = View.GONE
-            adapter.setItems(apps)
+            adapter.setItems(apps) // 로딩 중 입력한 검색어가 있으면 여기서 결과 없음 안내가 갱신됨
         }
     }
 
