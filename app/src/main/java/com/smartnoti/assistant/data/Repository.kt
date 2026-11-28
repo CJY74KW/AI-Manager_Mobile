@@ -1,0 +1,83 @@
+package com.smartnoti.assistant.data
+
+import android.content.Context
+import com.smartnoti.assistant.analysis.NotificationAnalyzer
+
+/** 화면과 서비스가 공통으로 사용하는 데이터 접근 계층 */
+class Repository private constructor(context: Context) {
+    private val db = AppDatabase.get(context)
+    val candidates: CandidateDao = db.candidateDao()
+    val tasks: TaskDao = db.taskDao()
+
+    /**
+     * NotificationListenerService 가 받은 알림을 분석해 후보로 저장한다.
+     * 같은 key 의 알림이 다시 오면(갱신) 기존 후보를 갱신하고, 이미 확정한 할 일은 건드리지 않는다.
+     */
+    suspend fun handleIncoming(
+        key: String,
+        packageName: String,
+        appName: String,
+        title: String,
+        text: String,
+        postedAt: Long
+    ) {
+        val now = System.currentTimeMillis()
+        val result = NotificationAnalyzer.analyze(title, text, postedAt)
+        val existing = candidates.getByKey(key)
+        if (existing == null) {
+            candidates.insert(
+                NotificationCandidate(
+                    notiKey = key,
+                    packageName = packageName,
+                    appName = appName,
+                    title = title,
+                    text = text,
+                    postedAt = postedAt,
+                    receivedAt = now,
+                    category = result.category,
+                    extractedTitle = result.title,
+                    dueAt = result.dueAt,
+                    hasTime = result.hasTime
+                )
+            )
+        } else {
+            // 내용이 같으면 단순 재알림이므로 무시
+            if (existing.title == title && existing.text == text) return
+            candidates.update(
+                existing.copy(
+                    title = title,
+                    text = text,
+                    postedAt = postedAt,
+                    receivedAt = now,
+                    category = result.category,
+                    extractedTitle = result.title,
+                    dueAt = result.dueAt,
+                    hasTime = result.hasTime,
+                    updateCount = existing.updateCount + 1,
+                    updatedAfterRegister = existing.registered
+                )
+            )
+        }
+    }
+
+    suspend fun deleteTask(task: TaskItem) {
+        tasks.delete(task)
+        candidates.unlinkTask(task.id)
+    }
+
+    /** 삭제 되돌리기: 할 일을 다시 넣고 원본 알림과 다시 연결 */
+    suspend fun restoreTask(task: TaskItem) {
+        val id = tasks.insert(task)
+        task.sourceCandidateId?.let { candidates.markRegistered(it, id) }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: Repository? = null
+
+        fun get(context: Context): Repository =
+            instance ?: synchronized(this) {
+                instance ?: Repository(context.applicationContext).also { instance = it }
+            }
+    }
+}

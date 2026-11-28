@@ -1,0 +1,42 @@
+package com.smartnoti.assistant.util
+
+import android.content.Context
+
+/** 수집 대상 앱 선택, 테스트 알림 ID 등 간단한 설정값 */
+object Prefs {
+    private const val NAME = "smart_noti_prefs"
+    private const val KEY_PACKAGES = "selected_packages"
+    private const val KEY_LAST_TEST_ID = "last_test_notification_id"
+
+    private fun sp(context: Context) = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+    /** 기본값: 이 앱(테스트 알림 발송 앱)만 수집 대상 */
+    fun selectedPackages(context: Context): Set<String> =
+        sp(context).getStringSet(KEY_PACKAGES, null)?.toSet() ?: setOf(context.packageName)
+
+    fun isAppSelected(context: Context, pkg: String): Boolean = pkg in selectedPackages(context)
+
+    fun setAppSelected(context: Context, pkg: String, selected: Boolean) {
+        val current = selectedPackages(context).toMutableSet()
+        if (selected) current.add(pkg) else current.remove(pkg)
+        sp(context).edit().putStringSet(KEY_PACKAGES, current).apply()
+    }
+
+    fun nextTestId(context: Context): Int {
+        val id = sp(context).getInt(KEY_LAST_TEST_ID, 1000) + 1
+        sp(context).edit().putInt(KEY_LAST_TEST_ID, id).apply()
+        return id
+    }
+
+    /** 같은 제목으로 마지막에 보낸 테스트 알림 ID (갱신용). 없으면 null */
+    fun testIdForTitle(context: Context, title: String): Int? {
+        val id = sp(context).getInt(KEY_TITLE_PREFIX + title, -1)
+        return if (id > 0) id else null
+    }
+
+    fun rememberTestId(context: Context, title: String, id: Int) {
+        sp(context).edit().putInt(KEY_TITLE_PREFIX + title, id).apply()
+    }
+
+    private const val KEY_TITLE_PREFIX = "test_id_for_title:"
+}

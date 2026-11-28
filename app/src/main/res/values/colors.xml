@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 기본 토큰 (인디고 계열) -->
+    <color name="md_primary">#4F46E5</color>
+    <color name="md_on_primary">#FFFFFF</color>
+    <color name="md_primary_container">#E2E0FF</color>
+    <color name="md_on_primary_container">#1A1464</color>
+    <color name="md_secondary">#5B5D72</color>
+    <color name="md_secondary_container">#E1E0F9</color>
+    <color name="md_on_secondary_container">#181A2C</color>
+    <color name="md_background">#F7F7FB</color>
+    <color name="md_surface">#F7F7FB</color>
+    <color name="md_card">#FFFFFF</color>
+    <color name="md_outline_soft">#E4E4EC</color>
+    <color name="text_muted">#6B6B7B</color>
+    <color name="extract_bg">#F1F0FB</color>
+
+    <!-- 분류 색상 -->
+    <color name="cat_submit">#C2410C</color>
+    <color name="cat_submit_bg">#FFEDD5</color>
+    <color name="cat_schedule">#1D4ED8</color>
+    <color name="cat_schedule_bg">#DBEAFE</color>
+    <color name="cat_request">#7E22CE</color>
+    <color name="cat_request_bg">#F3E8FF</color>
+    <color name="cat_general">#4B5563</color>
+    <color name="cat_general_bg">#E5E7EB</color>
+
+    <!-- 상태 색상 -->
+    <color name="status_todo">#B45309</color>
+    <color name="status_todo_bg">#FEF3C7</color>
+    <color name="status_progress">#1D4ED8</color>
+    <color name="status_progress_bg">#DBEAFE</color>
+    <color name="status_done">#15803D</color>
+    <color name="status_done_bg">#DCFCE7</color>
+
+    <!-- 경고 / 기한 -->
+    <color name="warn_fg">#9A3412</color>
+    <color name="warn_bg">#FFF1E6</color>
+    <color name="ok_fg">#15803D</color>
+    <color name="danger">#DC2626</color>
+    <color name="danger_bg">#FEE2E2</color>
+
+    <color name="ic_launcher_bg">#4F46E5</color>
+</resources>

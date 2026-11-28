@@ -1,0 +1,171 @@
+package com.smartnoti.assistant.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.google.android.material.snackbar.Snackbar
+import com.smartnoti.assistant.R
+import com.smartnoti.assistant.data.Repository
+import com.smartnoti.assistant.databinding.ActivityMainBinding
+import com.smartnoti.assistant.util.NotificationAccess
+import com.smartnoti.assistant.util.TestNotifier
+import kotlinx.coroutines.launch
+
+/** 메인 화면: 하단 탭으로 알림함 / 할 일 목록 전환 */
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityMainBinding
+    private var currentTab = R.id.nav_inbox
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        TestNotifier.ensureChannel(this)
+
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_settings) {
+                startActivity(Intent(this, SettingsActivity::class.java))
+                true
+            } else false
+        }
+        binding.bannerButton.setOnClickListener { NotificationAccess.openListenerSettings(this) }
+
+        setupFragments(savedInstanceState)
+
+        binding.bottomNav.setOnItemSelectedListener { item ->
+            showTab(item.itemId, fromNav = true)
+            true
+        }
+        binding.fab.setOnClickListener {
+            if (currentTab == R.id.nav_inbox) {
+                TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+            } else {
+                startActivity(ReviewActivity.newTask(this))
+            }
+        }
+
+        // 알림함 탭에 미등록 알림 개수 배지
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                Repository.get(this@MainActivity).candidates.observeNewCount().collect { count ->
+                    if (count > 0) {
+                        binding.bottomNav.getOrCreateBadge(R.id.nav_inbox).number = count
+                    } else {
+                        binding.bottomNav.removeBadge(R.id.nav_inbox)
+                    }
+                }
+            }
+        }
+
+        NotificationAccess.requestRebind(this)
+        if (savedInstanceState == null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !NotificationAccess.canPostNotifications(this)
+            ) {
+                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            handleIntent(intent)
+        }
+    }
+
+    private fun setupFragments(savedInstanceState: Bundle?) {
+        val fm = supportFragmentManager
+        if (savedInstanceState == null) {
+            fm.beginTransaction()
+                .add(R.id.fragmentContainer, InboxFragment(), TAG_INBOX)
+                .add(R.id.fragmentContainer, TasksFragment(), TAG_TASKS)
+                .commitNow()
+        }
+        currentTab = savedInstanceState?.getInt(KEY_TAB, R.id.nav_inbox) ?: R.id.nav_inbox
+        showTab(currentTab)
+    }
+
+    private fun showTab(tabId: Int, fromNav: Boolean = false) {
+        currentTab = tabId
+        val fm = supportFragmentManager
+        val inbox: Fragment? = fm.findFragmentByTag(TAG_INBOX)
+        val tasks: Fragment? = fm.findFragmentByTag(TAG_TASKS)
+        val tx = fm.beginTransaction()
+        if (tabId == R.id.nav_inbox) {
+            inbox?.let { tx.show(it) }
+            tasks?.let { tx.hide(it) }
+            binding.toolbar.subtitle = "수집한 알림에서 할 일을 찾아요"
+            binding.fab.text = "테스트 알림"
+            binding.fab.setIconResource(R.drawable.ic_send)
+        } else {
+            tasks?.let { tx.show(it) }
+            inbox?.let { tx.hide(it) }
+            binding.toolbar.subtitle = "기한이 가까운 순서로 정리했어요"
+            binding.fab.text = "할 일 추가"
+            binding.fab.setIconResource(R.drawable.ic_add)
+        }
+        tx.commit()
+        // 하단 탭 리스너에서 호출된 경우 다시 선택하면 리스너가 재귀 호출되므로 건너뜀
+        if (!fromNav && binding.bottomNav.selectedItemId != tabId) {
+            binding.bottomNav.menu.findItem(tabId)?.isChecked = true
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent ?: return
+        if (intent.getStringExtra(EXTRA_TAB) == TAB_TASKS) {
+            showTab(R.id.nav_tasks)
+        }
+        intent.getStringExtra(EXTRA_MESSAGE)?.let { showMessage(it) }
+        intent.removeExtra(EXTRA_TAB)
+        intent.removeExtra(EXTRA_MESSAGE)
+    }
+
+    fun showMessage(message: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
+        val bar = Snackbar.make(binding.coordinator, message, Snackbar.LENGTH_LONG)
+        bar.anchorView = binding.fab
+        if (actionLabel != null && action != null) bar.setAction(actionLabel) { action() }
+        bar.show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        binding.permissionBanner.visibility =
+            if (NotificationAccess.isListenerEnabled(this)) View.GONE else View.VISIBLE
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_TAB, currentTab)
+    }
+
+    companion object {
+        private const val TAG_INBOX = "inbox"
+        private const val TAG_TASKS = "tasks"
+        private const val KEY_TAB = "tab"
+        const val EXTRA_TAB = "extra_tab"
+        const val EXTRA_MESSAGE = "extra_message"
+        const val TAB_TASKS = "tasks"
+
+        /** 저장 후 할 일 탭으로 돌아가는 Intent */
+        fun openTasks(context: Context, message: String): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TAB, TAB_TASKS)
+                .putExtra(EXTRA_MESSAGE, message)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    }
+}
