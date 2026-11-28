@@ -69,22 +69,40 @@ class Repository private constructor(context: Context) {
         }
     }
 
+    /** 삭제한 할 일 + 되돌릴 때 필요한 원본 알림 상태 */
+    data class DeletedTask(
+        val task: TaskItem,
+        val sourceWasUpdated: Boolean,
+        val sourceUpdateCount: Int
+    )
+
     /** 마지막으로 삭제한 할 일 (다른 화면에서 '되돌리기'를 보여 주기 위해 메모리에만 보관) */
     @Volatile
-    var lastDeleted: TaskItem? = null
+    var lastDeleted: DeletedTask? = null
         private set
 
-    suspend fun deleteTask(task: TaskItem) {
+    suspend fun deleteTask(task: TaskItem): DeletedTask {
+        val source = task.sourceCandidateId?.let { candidates.getById(it) }?.takeIf { it.taskId == task.id }
+        val deleted = DeletedTask(task, source?.updatedAfterRegister == true, source?.updateCount ?: 0)
         tasks.delete(task)
         candidates.unlinkTask(task.id)
-        lastDeleted = task
+        lastDeleted = deleted
+        return deleted
     }
 
-    /** 삭제 되돌리기: 할 일을 다시 넣고 원본 알림과 다시 연결 */
-    suspend fun restoreTask(task: TaskItem) {
+    /**
+     * 삭제 되돌리기: 할 일을 다시 넣고 원본 알림과 다시 연결한다.
+     * 삭제 전 '등록 후 변경됨' 이었거나 삭제한 사이에 알림이 또 갱신됐으면 그 표시를 유지한다.
+     */
+    suspend fun restoreTask(deleted: DeletedTask) {
+        val task = deleted.task
         val id = tasks.insert(task)
-        task.sourceCandidateId?.let { candidates.markRegistered(it, id) }
-        if (lastDeleted?.id == task.id) lastDeleted = null
+        task.sourceCandidateId?.let { cid ->
+            val source = candidates.getById(cid) ?: return@let
+            val updated = deleted.sourceWasUpdated || source.updateCount != deleted.sourceUpdateCount
+            candidates.relink(cid, id, updated)
+        }
+        if (lastDeleted === deleted) lastDeleted = null
     }
 
     companion object {

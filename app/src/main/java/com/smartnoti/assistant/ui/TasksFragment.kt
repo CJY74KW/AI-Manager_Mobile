@@ -90,9 +90,9 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
             .setNegativeButton("취소", null)
             .setPositiveButton("삭제") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch {
-                    repo.deleteTask(task)
+                    val deleted = repo.deleteTask(task)
                     (activity as? MainActivity)?.showMessage("할 일을 삭제했어요", "되돌리기") {
-                        lifecycleScope.launch { repo.restoreTask(task) }
+                        lifecycleScope.launch { repo.restoreTask(deleted) }
                     }
                 }
             }

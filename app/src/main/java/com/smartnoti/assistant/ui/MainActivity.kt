@@ -146,7 +146,7 @@ class MainActivity : AppCompatActivity() {
     /** 편집 화면에서 삭제하고 돌아왔을 때: 목록에서 삭제할 때와 같이 '되돌리기' 제공 */
     private fun showDeletedWithUndo(taskId: Long) {
         val repo = Repository.get(this)
-        val deleted = repo.lastDeleted?.takeIf { it.id == taskId }
+        val deleted = repo.lastDeleted?.takeIf { it.task.id == taskId }
         if (deleted == null) {
             showMessage("할 일을 삭제했어요")
             return
