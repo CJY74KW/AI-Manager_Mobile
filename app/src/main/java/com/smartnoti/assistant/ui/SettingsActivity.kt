@@ -10,12 +10,15 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivitySettingsBinding
+import com.smartnoti.assistant.databinding.SettingsFooterBinding
+import com.smartnoti.assistant.databinding.SettingsHeaderBinding
 import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.Prefs
 import com.smartnoti.assistant.util.UiColors
@@ -27,6 +30,8 @@ import kotlinx.coroutines.withContext
 class SettingsActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivitySettingsBinding
+    private lateinit var header: SettingsHeaderBinding
+    private lateinit var footer: SettingsFooterBinding
     private lateinit var adapter: AppAdapter
 
     private val postPermission =
@@ -45,22 +50,26 @@ class SettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivitySettingsBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.appsRecycler.layoutManager = LinearLayoutManager(this) // inflate 전에 필요
+        header = SettingsHeaderBinding.inflate(layoutInflater, binding.appsRecycler, false)
+        footer = SettingsFooterBinding.inflate(layoutInflater, binding.appsRecycler, false)
+        header.accessDesc.setOnClickListener { header.accessDesc.maxLines = if (header.accessDesc.maxLines == 1) 5 else 1 }
 
         binding.toolbar.setNavigationOnClickListener { finish() }
-        binding.accessButton.setOnClickListener { NotificationAccess.openListenerSettings(this) }
-        binding.postButton.setOnClickListener {
+        header.accessButton.setOnClickListener { NotificationAccess.openListenerSettings(this) }
+        header.postButton.setOnClickListener {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 postPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
-        binding.postCard.visibility =
+        header.postCard.visibility =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) View.VISIBLE else View.GONE
-        binding.testButton.setOnClickListener {
+        footer.testButton.setOnClickListener {
             if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
                 TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
             }
         }
-        binding.clearInboxButton.setOnClickListener { confirmClearInbox() }
+        footer.clearInboxButton.setOnClickListener { confirmClearInbox() }
 
         adapter = AppAdapter(
             isSelected = { Prefs.isAppSelected(this, it) },
@@ -70,14 +79,15 @@ class SettingsActivity : AppCompatActivity() {
             },
             onFiltered = { count, query ->
                 // 검색 결과가 없으면 목록이 사라진 이유를 알려 준다 (로딩 중에는 표시하지 않음)
-                val noMatch = count == 0 && query.isNotEmpty() && binding.appsProgress.visibility != View.VISIBLE
-                binding.appsEmpty.visibility = if (noMatch) View.VISIBLE else View.GONE
-                binding.appsEmpty.text = "‘$query’와 일치하는 앱이 없어요"
+                val noMatch = count == 0 && query.isNotEmpty() && header.appsProgress.visibility != View.VISIBLE
+                footer.appsEmpty.visibility = if (noMatch) View.VISIBLE else View.GONE
+                footer.appsEmpty.text = "‘$query’와 일치하는 앱이 없어요"
             }
         )
-        binding.appsRecycler.layoutManager = LinearLayoutManager(this)
-        binding.appsRecycler.adapter = adapter
-        binding.searchInput.doAfterTextChanged { adapter.filter(it?.toString().orEmpty()) }
+        binding.appsRecycler.adapter = ConcatAdapter(
+            SingleViewAdapter(header.root), adapter, SingleViewAdapter(footer.root)
+        )
+        header.searchInput.doAfterTextChanged { adapter.filter(it?.toString().orEmpty()) }
 
         loadApps()
         updateAppsSummary()
@@ -90,27 +100,27 @@ class SettingsActivity : AppCompatActivity() {
 
     private fun updateStatus() {
         val enabled = NotificationAccess.isListenerEnabled(this)
-        binding.accessIcon.setImageResource(if (enabled) R.drawable.ic_check_circle else R.drawable.ic_warning)
-        binding.accessIcon.setColorFilter(UiColors.color(this, if (enabled) R.color.ok_fg else R.color.warn_fg))
-        binding.accessStatus.text = if (enabled) "허용됨 · 알림을 수집하고 있어요" else "꺼짐 · 알림을 수집할 수 없어요"
-        binding.accessStatus.setTextColor(UiColors.color(this, if (enabled) R.color.ok_fg else R.color.warn_fg))
-        binding.accessButton.text = if (enabled) "설정에서 해제하기" else "알림 접근 허용하기"
+        header.accessIcon.setImageResource(if (enabled) R.drawable.ic_check_circle else R.drawable.ic_warning)
+        header.accessIcon.setColorFilter(UiColors.color(this, if (enabled) R.color.ok_fg else R.color.warn_fg))
+        header.accessStatus.text = if (enabled) "허용됨 · 알림을 수집하고 있어요" else "꺼짐 · 알림을 수집할 수 없어요"
+        header.accessStatus.setTextColor(UiColors.color(this, if (enabled) R.color.ok_fg else R.color.warn_fg))
+        header.accessButton.text = if (enabled) "설정에서 해제하기" else "알림 접근 허용하기"
 
         val canPost = NotificationAccess.canPostNotifications(this)
-        binding.postIcon.setImageResource(if (canPost) R.drawable.ic_check_circle else R.drawable.ic_warning)
-        binding.postIcon.setColorFilter(UiColors.color(this, if (canPost) R.color.ok_fg else R.color.warn_fg))
-        binding.postStatus.text = if (canPost) "허용됨 · 테스트 알림을 보낼 수 있어요" else "꺼짐 · 테스트 알림을 띄우려면 필요해요"
-        binding.postStatus.setTextColor(UiColors.color(this, if (canPost) R.color.ok_fg else R.color.warn_fg))
-        binding.postButton.visibility = if (canPost) View.GONE else View.VISIBLE
+        header.postIcon.setImageResource(if (canPost) R.drawable.ic_check_circle else R.drawable.ic_warning)
+        header.postIcon.setColorFilter(UiColors.color(this, if (canPost) R.color.ok_fg else R.color.warn_fg))
+        header.postStatus.text = if (canPost) "허용됨 · 테스트 알림을 보낼 수 있어요" else "꺼짐 · 테스트 알림을 띄우려면 필요해요"
+        header.postStatus.setTextColor(UiColors.color(this, if (canPost) R.color.ok_fg else R.color.warn_fg))
+        header.postButton.visibility = if (canPost) View.GONE else View.VISIBLE
     }
 
     private fun updateAppsSummary() {
         val count = Prefs.selectedPackages(this).size
-        binding.appsSummary.text = "선택한 앱 ${count}개의 알림만 알림함에 수집해요. 이 앱(테스트 알림)을 켜 두면 시연용 알림도 실제 수신 경로로 수집돼요."
+        header.appsSummary.text = "선택한 앱 ${count}개의 알림만 알림함에 수집해요. 이 앱(테스트 알림)을 켜 두면 시연용 알림도 실제 수신 경로로 수집돼요."
     }
 
     private fun loadApps() {
-        binding.appsProgress.visibility = View.VISIBLE
+        header.appsProgress.visibility = View.VISIBLE
         lifecycleScope.launch {
             val apps = withContext(Dispatchers.IO) {
                 val pm = packageManager
@@ -129,7 +139,7 @@ class SettingsActivity : AppCompatActivity() {
                             .thenBy { it.label }
                     )
             }
-            binding.appsProgress.visibility = View.GONE
+            header.appsProgress.visibility = View.GONE
             adapter.setItems(apps) // 로딩 중 입력한 검색어가 있으면 여기서 결과 없음 안내가 갱신됨
         }
     }

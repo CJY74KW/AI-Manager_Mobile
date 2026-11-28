@@ -2,6 +2,7 @@ package com.smartnoti.assistant.ui
 
 import android.graphics.drawable.Drawable
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.smartnoti.assistant.databinding.ItemAppBinding
@@ -21,7 +22,7 @@ class AppAdapter(
     private var query = ""
 
     fun setItems(list: List<AppEntry>) {
-        source = list
+        source = list.sortedByDescending { isSelected(it.packageName) }
         applyFilter()
     }
 
@@ -31,6 +32,7 @@ class AppAdapter(
     }
 
     private fun applyFilter() {
+        // 선택한 앱이 먼저 오도록 (켜고 끌 때는 순서를 바꾸지 않고 다시 열 때 반영)
         items = if (query.isEmpty()) source else source.filter {
             it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
         }
@@ -49,12 +51,19 @@ class AppAdapter(
         fun bind(entry: AppEntry) {
             b.appIcon.setImageDrawable(entry.icon)
             b.appLabel.text = entry.label
+            // 선택한 앱 / 다른 앱 묶음의 첫 행에 머리글
+            val i = bindingAdapterPosition
+            val selected = isSelected(entry.packageName)
+            val first = i == 0 || isSelected(items[i - 1].packageName) != selected
+            b.groupHeader.visibility = if (first) View.VISIBLE else View.GONE
+            b.groupHeader.text = if (selected) "선택한 앱" else "다른 앱"
             b.appPackage.text = entry.packageName
             b.appSwitch.isChecked = isSelected(entry.packageName)
-            b.root.setOnClickListener {
+            b.appRow.setOnClickListener {
                 val newValue = !b.appSwitch.isChecked
                 b.appSwitch.isChecked = newValue
                 onToggle(entry, newValue)
+                notifyDataSetChanged()
             }
         }
     }
