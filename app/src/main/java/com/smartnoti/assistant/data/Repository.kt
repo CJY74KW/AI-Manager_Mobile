@@ -69,6 +69,21 @@ class Repository private constructor(context: Context) {
         }
     }
 
+    /** 알림함에서 '바로 등록': 분석값 그대로 할 일 저장. 이미 등록됐으면 false */
+    suspend fun registerCandidate(id: Long): Boolean = incomingLock.withLock {
+        val c = candidates.getById(id)
+        if (c == null || c.registered) return@withLock false
+        val now = System.currentTimeMillis()
+        val taskId = tasks.insert(
+            TaskItem(
+                title = c.extractedTitle, category = c.category, dueAt = c.dueAt, hasTime = c.hasTime,
+                memo = "", sourceCandidateId = c.id, sourceApp = c.appName, createdAt = now, updatedAt = now
+            )
+        )
+        candidates.markRegistered(c.id, taskId)
+        true
+    }
+
     /** 삭제한 할 일 + 되돌릴 때 필요한 원본 알림 상태 */
     data class DeletedTask(
         val task: TaskItem,

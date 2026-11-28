@@ -9,32 +9,58 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.smartnoti.assistant.R
+import com.smartnoti.assistant.data.Category
 import com.smartnoti.assistant.data.NotificationCandidate
 import com.smartnoti.assistant.databinding.ItemCandidateBinding
+import com.smartnoti.assistant.databinding.ItemInboxHeaderBinding
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.UiColors
+
+/** 알림함의 한 줄: 구분 머리글 또는 알림 카드 */
+sealed interface InboxRow {
+    data class Header(val label: String) : InboxRow
+    data class Card(val item: NotificationCandidate) : InboxRow
+}
 
 /** 알림함 목록 어댑터 */
 class CandidateAdapter(
     private val onClick: (NotificationCandidate) -> Unit,
     /** 길게 누르기: 밀어서 삭제를 쓸 수 없는 사용자(화면 낭독 등)를 위한 메뉴 */
-    private val onLongClick: (View, NotificationCandidate) -> Unit = { _, _ -> }
-) : ListAdapter<NotificationCandidate, CandidateAdapter.VH>(DIFF) {
+    private val onLongClick: (View, NotificationCandidate) -> Unit = { _, _ -> },
+    private val onRegister: (NotificationCandidate) -> Unit = {},
+    private val onIgnore: (NotificationCandidate) -> Unit = {}
+) : ListAdapter<InboxRow, RecyclerView.ViewHolder>(DIFF) {
 
     private val iconCache = mutableMapOf<String, Drawable?>()
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH =
-        VH(ItemCandidateBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    override fun getItemViewType(position: Int) = if (getItem(position) is InboxRow.Header) TYPE_HEADER else TYPE_CARD
 
-    override fun onBindViewHolder(holder: VH, position: Int) = holder.bind(getItem(position))
-
-    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TIME }) {
-            holder.bindTime(getItem(position)) // 시간 표시만 갱신 (카드 전체를 다시 그리지 않음)
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            HeaderVH(ItemInboxHeaderBinding.inflate(inflater, parent, false))
         } else {
-            holder.bind(getItem(position))
+            VH(ItemCandidateBinding.inflate(inflater, parent, false))
         }
     }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = getItem(position)) {
+            is InboxRow.Header -> (holder as HeaderVH).b.headerText.text = row.label
+            is InboxRow.Card -> (holder as VH).bind(row.item)
+        }
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        val row = getItem(position)
+        if (holder is VH && row is InboxRow.Card && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TIME }) {
+            holder.bindTime(row.item) // 시간 표시만 갱신 (카드 전체를 다시 그리지 않음)
+        } else {
+            onBindViewHolder(holder, position)
+        }
+    }
+
+    class HeaderVH(val b: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(b.root)
 
     /** '방금', 'N분 전' 같은 상대 시간 표시를 현재 시각 기준으로 다시 계산 */
     fun refreshRelativeTimes() {
@@ -61,13 +87,8 @@ class CandidateAdapter(
             b.categoryPill.text = item.category.label
             UiColors.applyPill(b.categoryPill, UiColors.category(ctx, item.category))
 
-            if (item.updateCount > 0) {
-                b.updatedPill.visibility = View.VISIBLE
-                b.updatedPill.text = "갱신 ${item.updateCount}회"
-                UiColors.applyPill(b.updatedPill, UiColors.category(ctx, com.smartnoti.assistant.data.Category.GENERAL))
-            } else {
-                b.updatedPill.visibility = View.GONE
-            }
+            b.updatedPill.visibility = if (item.updateCount > 0) View.VISIBLE else View.GONE
+            b.updatedPill.text = "갱신 ${item.updateCount}회"
 
             if (item.registered) {
                 b.registeredPill.visibility = View.VISIBLE
@@ -90,16 +111,15 @@ class CandidateAdapter(
                 b.registeredPill.visibility = View.GONE
             }
 
-            b.titleText.text = item.title.ifBlank { item.appName }
-            b.bodyText.text = item.text
-            b.bodyText.visibility = if (item.text.isBlank()) View.GONE else View.VISIBLE
-            b.extractText.text = "${item.extractedTitle}  ·  ${DateText.due(item.dueAt, item.hasTime)}"
-            b.actionText.text = when {
-                item.updatedAfterRegister -> "확인"
-                item.registered -> "보기"
-                else -> "검토"
-            }
-            b.root.alpha = if (item.registered && !item.updatedAfterRegister) 0.72f else 1f
+            b.titleText.text = item.extractedTitle.ifBlank { item.title.ifBlank { item.appName } }
+            b.extractText.text = DateText.due(item.dueAt, item.hasTime)
+            b.bodyText.text = listOf(item.title, item.text).filter { it.isNotBlank() }.joinToString(" · ")
+
+            // 분석이 확실한(분류와 기한이 모두 있는) 새 알림은 카드에서 바로 처리
+            val confident = !item.registered && item.dueAt != null && item.category != Category.GENERAL
+            b.quickActions.visibility = if (confident) View.VISIBLE else View.GONE
+            b.registerButton.setOnClickListener { onRegister(item) }
+            b.ignoreButton.setOnClickListener { onIgnore(item) }
             b.root.setOnClickListener { onClick(item) }
             b.root.setOnLongClickListener { onLongClick(it, item); true }
         }
@@ -107,10 +127,13 @@ class CandidateAdapter(
 
     companion object {
         private const val PAYLOAD_TIME = "time"
+        private const val TYPE_HEADER = 0
+        private const val TYPE_CARD = 1
 
-        private val DIFF = object : DiffUtil.ItemCallback<NotificationCandidate>() {
-            override fun areItemsTheSame(a: NotificationCandidate, b: NotificationCandidate) = a.id == b.id
-            override fun areContentsTheSame(a: NotificationCandidate, b: NotificationCandidate) = a == b
+        private val DIFF = object : DiffUtil.ItemCallback<InboxRow>() {
+            override fun areItemsTheSame(a: InboxRow, b: InboxRow) =
+                if (a is InboxRow.Card && b is InboxRow.Card) a.item.id == b.item.id else a == b
+            override fun areContentsTheSame(a: InboxRow, b: InboxRow) = a == b
         }
     }
 }
