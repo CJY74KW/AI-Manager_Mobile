@@ -69,15 +69,22 @@ class Repository private constructor(context: Context) {
         }
     }
 
+    /** 마지막으로 삭제한 할 일 (다른 화면에서 '되돌리기'를 보여 주기 위해 메모리에만 보관) */
+    @Volatile
+    var lastDeleted: TaskItem? = null
+        private set
+
     suspend fun deleteTask(task: TaskItem) {
         tasks.delete(task)
         candidates.unlinkTask(task.id)
+        lastDeleted = task
     }
 
     /** 삭제 되돌리기: 할 일을 다시 넣고 원본 알림과 다시 연결 */
     suspend fun restoreTask(task: TaskItem) {
         val id = tasks.insert(task)
         task.sourceCandidateId?.let { candidates.markRegistered(it, id) }
+        if (lastDeleted?.id == task.id) lastDeleted = null
     }
 
     companion object {
