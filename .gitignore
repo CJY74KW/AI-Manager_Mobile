@@ -9,3 +9,6 @@
 .externalNativeBuild
 .cxx
 .kotlin/
+
+# QA harness (local only)
+/qa-harness/
