@@ -14,6 +14,7 @@ import com.smartnoti.assistant.data.Category
 import com.smartnoti.assistant.data.NotificationCandidate
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.FragmentListBinding
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** 알림함: 수집한 알림 후보 목록 + 분류 필터 */
@@ -69,6 +70,16 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
                 }
             }
         }
+
+        // 화면이 보이는 동안 '방금'/'N분 전' 표시를 주기적으로 갱신 (DB 변경이 없어도 시간은 흐름)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    adapter.refreshRelativeTimes()
+                    delay(TIME_REFRESH_MS)
+                }
+            }
+        }
     }
 
     private fun render() {
@@ -101,5 +112,9 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val TIME_REFRESH_MS = 30_000L
     }
 }
