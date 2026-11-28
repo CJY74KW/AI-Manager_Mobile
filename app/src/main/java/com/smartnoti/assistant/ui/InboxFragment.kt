@@ -31,6 +31,7 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
     private lateinit var chips: FilterChips<Category>
     private var all: List<NotificationCandidate> = emptyList()
     private var filter: Category? = null
+    private var newestSeen = -1L
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentListBinding.bind(view)
@@ -89,6 +90,12 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repo.candidates.observeAll().collect { list ->
                     all = list
+                    // 처음 불러올 때는 기준만 잡고, 이후 새로 도착한 알림을 강조
+                    if (newestSeen >= 0) {
+                        val fresh = list.filter { it.receivedAt > newestSeen }.map { it.id }
+                        if (fresh.isNotEmpty()) adapter.highlight(fresh, binding.recycler)
+                    }
+                    newestSeen = maxOf(newestSeen, list.maxOfOrNull { it.receivedAt } ?: 0L)
                     render()
                 }
             }
