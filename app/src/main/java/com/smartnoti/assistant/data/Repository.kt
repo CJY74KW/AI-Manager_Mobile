@@ -2,12 +2,21 @@ package com.smartnoti.assistant.data
 
 import android.content.Context
 import com.smartnoti.assistant.analysis.NotificationAnalyzer
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** 화면과 서비스가 공통으로 사용하는 데이터 접근 계층 */
 class Repository private constructor(context: Context) {
     private val db = AppDatabase.get(context)
     val candidates: CandidateDao = db.candidateDao()
     val tasks: TaskDao = db.taskDao()
+
+    /**
+     * 알림 수신 처리 직렬화.
+     * 메신저처럼 같은 알림이 수 ms 간격으로 연달아 갱신되면 조회→저장이 겹쳐
+     * 갱신 횟수가 누락되거나 같은 key 로 두 번 insert 되는 경합이 생기므로 한 번에 하나씩 처리한다.
+     */
+    private val incomingLock = Mutex()
 
     /**
      * NotificationListenerService 가 받은 알림을 분석해 후보로 저장한다.
@@ -20,7 +29,7 @@ class Repository private constructor(context: Context) {
         title: String,
         text: String,
         postedAt: Long
-    ) {
+    ): Unit = incomingLock.withLock {
         val now = System.currentTimeMillis()
         val result = NotificationAnalyzer.analyze(title, text, postedAt)
         val existing = candidates.getByKey(key)
@@ -42,7 +51,7 @@ class Repository private constructor(context: Context) {
             )
         } else {
             // 내용이 같으면 단순 재알림이므로 무시
-            if (existing.title == title && existing.text == text) return
+            if (existing.title == title && existing.text == text) return@withLock
             candidates.update(
                 existing.copy(
                     title = title,
