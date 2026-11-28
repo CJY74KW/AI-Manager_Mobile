@@ -56,7 +56,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.postCard.visibility =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) View.VISIBLE else View.GONE
         binding.testButton.setOnClickListener {
-            TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+            if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
+                TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+            }
         }
         binding.clearInboxButton.setOnClickListener { confirmClearInbox() }
 

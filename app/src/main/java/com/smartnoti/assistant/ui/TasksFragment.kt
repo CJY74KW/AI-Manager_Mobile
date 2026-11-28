@@ -15,6 +15,7 @@ import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.FragmentListBinding
 import com.smartnoti.assistant.util.CalendarHelper
+import com.smartnoti.assistant.util.ClickGuard
 import kotlinx.coroutines.launch
 
 /** 할 일 목록: 기한순 조회, 상태 변경, 수정·삭제, 캘린더 추가 */
@@ -65,6 +66,7 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     }
 
     private fun openEditor(task: TaskItem) {
+        if (!ClickGuard.allow()) return
         startActivity(ReviewActivity.forTask(requireContext(), task.id))
     }
 

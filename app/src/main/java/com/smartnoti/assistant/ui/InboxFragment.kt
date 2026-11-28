@@ -14,6 +14,7 @@ import com.smartnoti.assistant.data.Category
 import com.smartnoti.assistant.data.NotificationCandidate
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.FragmentListBinding
+import com.smartnoti.assistant.util.ClickGuard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -33,7 +34,7 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
         val repo = Repository.get(requireContext())
 
         adapter = CandidateAdapter { candidate ->
-            startActivity(ReviewActivity.forCandidate(requireContext(), candidate.id))
+            if (ClickGuard.allow()) startActivity(ReviewActivity.forCandidate(requireContext(), candidate.id))
         }
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter

@@ -16,6 +16,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
+import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.TestNotifier
 import kotlinx.coroutines.launch
@@ -51,8 +52,11 @@ class MainActivity : AppCompatActivity() {
             true
         }
         binding.fab.setOnClickListener {
+            if (!ClickGuard.allow()) return@setOnClickListener
             if (currentTab == R.id.nav_inbox) {
-                TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+                if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
+                    TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+                }
             } else {
                 startActivity(ReviewActivity.newTask(this))
             }
