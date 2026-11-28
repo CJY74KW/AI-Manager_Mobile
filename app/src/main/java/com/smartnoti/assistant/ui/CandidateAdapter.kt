@@ -16,7 +16,9 @@ import com.smartnoti.assistant.util.UiColors
 
 /** 알림함 목록 어댑터 */
 class CandidateAdapter(
-    private val onClick: (NotificationCandidate) -> Unit
+    private val onClick: (NotificationCandidate) -> Unit,
+    /** 길게 누르기: 밀어서 삭제를 쓸 수 없는 사용자(화면 낭독 등)를 위한 메뉴 */
+    private val onLongClick: (View, NotificationCandidate) -> Unit = { _, _ -> }
 ) : ListAdapter<NotificationCandidate, CandidateAdapter.VH>(DIFF) {
 
     private val iconCache = mutableMapOf<String, Drawable?>()
@@ -62,10 +64,7 @@ class CandidateAdapter(
             if (item.updateCount > 0) {
                 b.updatedPill.visibility = View.VISIBLE
                 b.updatedPill.text = "갱신 ${item.updateCount}회"
-                UiColors.applyPill(
-                    b.updatedPill,
-                    UiColors.Pair2(UiColors.color(ctx, R.color.warn_fg), UiColors.color(ctx, R.color.warn_bg))
-                )
+                UiColors.applyPill(b.updatedPill, UiColors.category(ctx, com.smartnoti.assistant.data.Category.GENERAL))
             } else {
                 b.updatedPill.visibility = View.GONE
             }
@@ -73,16 +72,18 @@ class CandidateAdapter(
             if (item.registered) {
                 b.registeredPill.visibility = View.VISIBLE
                 if (item.updatedAfterRegister) {
+                    // 확인이 필요한 안내 → 경고 톤 (오류가 아님)
                     b.registeredPill.text = "등록 후 변경됨"
                     UiColors.applyPill(
                         b.registeredPill,
-                        UiColors.Pair2(UiColors.color(ctx, R.color.danger), UiColors.color(ctx, R.color.danger_bg))
+                        UiColors.Pair2(UiColors.color(ctx, R.color.warn_fg), UiColors.color(ctx, R.color.warn_bg))
                     )
                 } else {
+                    // 앱(비서)이 처리한 결과 → 주 색 (완료 상태의 초록과 구분)
                     b.registeredPill.text = "등록됨"
                     UiColors.applyPill(
                         b.registeredPill,
-                        UiColors.Pair2(UiColors.color(ctx, R.color.status_done), UiColors.color(ctx, R.color.status_done_bg))
+                        UiColors.Pair2(UiColors.color(ctx, R.color.md_on_primary_container), UiColors.color(ctx, R.color.md_primary_container))
                     )
                 }
             } else {
@@ -100,6 +101,7 @@ class CandidateAdapter(
             }
             b.root.alpha = if (item.registered && !item.updatedAfterRegister) 0.72f else 1f
             b.root.setOnClickListener { onClick(item) }
+            b.root.setOnLongClickListener { onLongClick(it, item); true }
         }
     }
 

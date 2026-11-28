@@ -2,6 +2,7 @@ package com.smartnoti.assistant.ui
 
 import android.os.Bundle
 import android.view.View
+import androidx.appcompat.widget.PopupMenu
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -33,9 +34,17 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
         _binding = FragmentListBinding.bind(view)
         val repo = Repository.get(requireContext())
 
-        adapter = CandidateAdapter { candidate ->
-            if (ClickGuard.allow()) startActivity(ReviewActivity.forCandidate(requireContext(), candidate.id))
-        }
+        adapter = CandidateAdapter(
+            onClick = { candidate ->
+                if (ClickGuard.allow()) startActivity(ReviewActivity.forCandidate(requireContext(), candidate.id))
+            },
+            onLongClick = { anchor, candidate ->
+                PopupMenu(requireContext(), anchor).apply {
+                    menu.add("알림 삭제").setOnMenuItemClickListener { deleteWithUndo(candidate); true }
+                    show()
+                }
+            }
+        )
         binding.recycler.layoutManager = LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
 
@@ -55,11 +64,7 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
                 val position = viewHolder.bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION) return
-                val item = adapter.currentList[position]
-                viewLifecycleOwner.lifecycleScope.launch { repo.candidates.delete(item) }
-                (activity as? MainActivity)?.showMessage("알림을 삭제했어요", "되돌리기") {
-                    lifecycleScope.launch { repo.candidates.insert(item) }
-                }
+                deleteWithUndo(adapter.currentList[position])
             }
         }).attachToRecyclerView(binding.recycler)
 
@@ -80,6 +85,14 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
                     delay(TIME_REFRESH_MS)
                 }
             }
+        }
+    }
+
+    private fun deleteWithUndo(item: NotificationCandidate) {
+        val repo = Repository.get(requireContext())
+        viewLifecycleOwner.lifecycleScope.launch { repo.candidates.delete(item) }
+        (activity as? MainActivity)?.showMessage("알림을 삭제했어요", "되돌리기") {
+            lifecycleScope.launch { repo.candidates.insert(item) }
         }
     }
 

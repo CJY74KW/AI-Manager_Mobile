@@ -82,7 +82,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
-                        android:text="NotificationListenerService 가 휴대폰에 도착한 알림을 읽어 할 일을 추출해요. 설정 화면에서 ‘알림 비서’를 허용해 주세요. 알림 내용은 기기 안에만 저장돼요."
+                        android:text="다른 앱에 온 알림을 읽어 할 일과 기한을 찾아 줘요. 알림 내용은 이 휴대폰 안에만 저장돼요."
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="@color/text_muted" />
 
@@ -175,7 +175,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="직접 작성한 문장을 실제 Android 알림으로 띄워요. 알림 수집 서비스가 이를 받아 분류·추출하는 전체 경로를 시연할 수 있어요."
+                        android:text="직접 쓴 문장을 실제 알림으로 띄워, 알림을 받고 할 일을 찾는 과정을 그대로 보여 줘요."
                         android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
                         android:textColor="@color/text_muted" />
 
@@ -185,7 +185,7 @@
                         android:layout_height="wrap_content"
                         android:layout_gravity="end"
                         android:layout_marginTop="8dp"
-                        android:text="테스트 알림 작성"
+                        android:text="테스트 알림 보내기"
                         app:icon="@drawable/ic_send" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>

@@ -12,7 +12,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="12dp">
 
         <!-- 출처 앱 / 시간 -->
         <LinearLayout
@@ -42,8 +43,7 @@
                 android:id="@+id/timeText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                android:textColor="@color/text_muted" />
+                android:textAppearance="@style/TextAppearance.SmartNoti.Meta" />
         </LinearLayout>
 
         <!-- 배지 -->
@@ -59,12 +59,12 @@
 
             <TextView
                 android:id="@+id/updatedPill"
-                style="@style/Widget.SmartNoti.Pill"
+                style="@style/Widget.SmartNoti.Pill.Outline"
                 android:layout_marginStart="6dp" />
 
             <TextView
                 android:id="@+id/registeredPill"
-                style="@style/Widget.SmartNoti.Pill"
+                style="@style/Widget.SmartNoti.Pill.Outline"
                 android:layout_marginStart="6dp" />
         </LinearLayout>
 
@@ -75,7 +75,7 @@
             android:layout_marginTop="8dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textAppearance="@style/TextAppearance.Material3.TitleMedium" />
+            android:textAppearance="@style/TextAppearance.SmartNoti.CardTitle" />
 
         <TextView
             android:id="@+id/bodyText"
@@ -84,7 +84,7 @@
             android:layout_marginTop="2dp"
             android:ellipsize="end"
             android:maxLines="2"
-            android:textAppearance="@style/TextAppearance.Material3.BodyMedium" />
+            android:textAppearance="@style/TextAppearance.SmartNoti.Body" />
 
         <!-- 자동 추출 결과 -->
         <LinearLayout

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- "보내 보세 / 요." 처럼 낱글자가 다음 줄로 넘어가지 않게 어절 단위로 줄바꿈 (Android 13+) -->
+    <style name="Widget.SmartNoti.TextView" parent="android:Widget.TextView">
+        <item name="android:lineBreakWordStyle">phrase</item>
+    </style>
+</resources>
