@@ -61,7 +61,8 @@ class MainActivity : AppCompatActivity() {
                     TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
                 }
             } else {
-                startActivity(ReviewActivity.newTask(this))
+                val tasks = supportFragmentManager.findFragmentByTag(TAG_TASKS) as? TasksFragment
+                startActivity(ReviewActivity.newTask(this, tasks?.dateForNewTask))
             }
         }
 

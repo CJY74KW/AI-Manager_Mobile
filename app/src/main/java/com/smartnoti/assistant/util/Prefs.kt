@@ -26,6 +26,12 @@ object Prefs {
 
     fun setIntroShown(context: Context) = sp(context).edit().putBoolean("intro_shown", true).apply()
 
+    /** 할 일 탭 보기 방식: false = 달력(기본), true = 목록 */
+    fun tasksAsList(context: Context): Boolean = sp(context).getBoolean("tasks_as_list", false)
+
+    fun setTasksAsList(context: Context, list: Boolean) =
+        sp(context).edit().putBoolean("tasks_as_list", list).apply()
+
     fun nextTestId(context: Context): Int {
         val id = sp(context).getInt(KEY_LAST_TEST_ID, 1000) + 1
         sp(context).edit().putInt(KEY_LAST_TEST_ID, id).apply()

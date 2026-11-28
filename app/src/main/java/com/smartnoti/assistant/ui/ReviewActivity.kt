@@ -191,6 +191,7 @@ class ReviewActivity : AppCompatActivity() {
             else -> {
                 setCategory(Category.GENERAL)
                 setStatus(TaskStatus.TODO)
+                dueDate = intent.getStringExtra(EXTRA_NEW_DATE)?.let { LocalDate.parse(it) }
                 binding.titleInput.requestFocus()
             }
         }
@@ -377,6 +378,10 @@ class ReviewActivity : AppCompatActivity() {
         fun forTask(context: Context, taskId: Long): Intent =
             Intent(context, ReviewActivity::class.java).putExtra(EXTRA_TASK_ID, taskId)
 
-        fun newTask(context: Context): Intent = Intent(context, ReviewActivity::class.java)
+        private const val EXTRA_NEW_DATE = "new_date"
+
+        /** @param date 달력에서 선택한 날짜를 새 할 일의 기한으로 미리 채운다 */
+        fun newTask(context: Context, date: LocalDate? = null): Intent =
+            Intent(context, ReviewActivity::class.java).putExtra(EXTRA_NEW_DATE, date?.toString())
     }
 }

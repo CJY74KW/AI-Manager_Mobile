@@ -8,6 +8,8 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
@@ -15,16 +17,32 @@ import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.FragmentListBinding
+import com.smartnoti.assistant.databinding.FragmentTasksBinding
+import com.smartnoti.assistant.databinding.ViewCalendarHeaderBinding
 import com.smartnoti.assistant.util.CalendarHelper
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.DateText
+import com.smartnoti.assistant.util.Prefs
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** 할 일 목록: 기한순 조회, 상태 변경, 수정·삭제, 캘린더 추가 */
-class TasksFragment : Fragment(R.layout.fragment_list) {
+class TasksFragment : Fragment(R.layout.fragment_tasks) {
 
     private var _binding: FragmentListBinding? = null
     private val binding get() = _binding!!
+
+    // ---- 달력 보기 ----
+    private var _root: FragmentTasksBinding? = null
+    private var _calendar: ViewCalendarHeaderBinding? = null
+    private lateinit var dayAdapter: TaskAdapter
+    private var selectedDate: LocalDate = LocalDate.now()
+    private var month: YearMonth = YearMonth.now()
+
+    /** 달력에서 '할 일 추가'를 누르면 선택한 날짜를 기한으로 채운다 (목록 보기면 null) */
+    val dateForNewTask: LocalDate?
+        get() = if (_root?.calendarRecycler?.visibility == View.VISIBLE) selectedDate else null
 
     private lateinit var adapter: TaskAdapter
     private lateinit var chips: FilterChips<TaskStatus>
@@ -36,7 +54,9 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     private lateinit var repo: Repository
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        _binding = FragmentListBinding.bind(view)
+        val root = FragmentTasksBinding.bind(view)
+        _root = root
+        _binding = root.listPane
         repo = Repository.get(requireContext())
 
         adapter = TaskAdapter(
@@ -69,19 +89,109 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
             render()
         }
 
+        setupCalendar(root, savedInstanceState)
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repo.tasks.observeAll().collect { list ->
                     all = list
                     if (newestCreated >= 0) {
                         val fresh = list.filter { it.createdAt > newestCreated }.map { it.id }
-                        if (fresh.isNotEmpty()) adapter.highlight(fresh, binding.recycler)
+                        if (fresh.isNotEmpty()) {
+                            adapter.highlight(fresh, binding.recycler)
+                            // 새로 저장한 할 일의 날짜를 달력에서 바로 보여 준다
+                            list.firstOrNull { it.id in fresh }?.dueAt?.let { select(dayOf(it)) }
+                        }
                     }
                     newestCreated = maxOf(newestCreated, list.maxOfOrNull { it.createdAt } ?: 0L)
                     render()
                 }
             }
         }
+    }
+
+    private fun setupCalendar(root: FragmentTasksBinding, state: Bundle?) {
+        state?.getString(KEY_DATE)?.let { selectedDate = LocalDate.parse(it) }
+        month = state?.getString(KEY_MONTH)?.let { YearMonth.parse(it) } ?: YearMonth.from(selectedDate)
+
+        root.calendarRecycler.layoutManager = LinearLayoutManager(requireContext()) // inflate 전에 필요
+        val header = ViewCalendarHeaderBinding.inflate(layoutInflater, root.calendarRecycler, false)
+        _calendar = header
+        dayAdapter = TaskAdapter(
+            onClick = { openEditor(it) },
+            onStatusClick = { anchor, task -> showStatusMenu(anchor, task) },
+            onMoreClick = { anchor, task -> showMenu(anchor, task) }
+        )
+        root.calendarRecycler.adapter = ConcatAdapter(SingleViewAdapter(header.root), dayAdapter)
+        root.calendarRecycler.itemAnimator = null
+        root.calendarRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
+            }
+        })
+
+        header.prevMonth.setOnClickListener { moveMonth(-1) }
+        header.nextMonth.setOnClickListener { moveMonth(1) }
+        header.todayButton.setOnClickListener { select(LocalDate.now()) }
+        header.monthView.onMonthSwipe = { moveMonth(it) }
+        header.monthView.onDayClick = { select(it) }
+
+        val list = Prefs.tasksAsList(requireContext())
+        root.modeGroup.check(if (list) R.id.modeList else R.id.modeCalendar)
+        showMode(list)
+        root.modeGroup.addOnButtonCheckedListener { _, id, checked ->
+            if (!checked) return@addOnButtonCheckedListener
+            Prefs.setTasksAsList(requireContext(), id == R.id.modeList)
+            showMode(id == R.id.modeList)
+        }
+    }
+
+    private fun showMode(list: Boolean) {
+        val root = _root ?: return
+        root.listPane.root.visibility = if (list) View.VISIBLE else View.GONE
+        root.calendarRecycler.visibility = if (list) View.GONE else View.VISIBLE
+    }
+
+    private fun moveMonth(delta: Long) {
+        val next = month.plusMonths(delta)
+        // 이동한 달이 이번 달이면 오늘, 아니면 1일을 선택
+        select(if (next == YearMonth.now()) LocalDate.now() else next.atDay(1))
+    }
+
+    private fun select(date: LocalDate) {
+        selectedDate = date
+        month = YearMonth.from(date)
+        renderCalendar()
+    }
+
+    private fun dayOf(ms: Long) = DateText.toDateTime(ms).toLocalDate()
+
+    private fun renderCalendar() {
+        val header = _calendar ?: return
+        val byDay = all.filter { it.dueAt != null }
+            .sortedWith(compareBy<TaskItem> { it.status == TaskStatus.DONE }.thenBy { it.dueAt })
+            .groupBy { dayOf(it.dueAt!!) }
+        header.monthText.text = "${month.year}년 ${month.monthValue}월"
+        header.monthView.show(month, selectedDate, byDay)
+
+        val items = byDay[selectedDate].orEmpty()
+        val day = DateText.formatDate(selectedDate)
+        val rows = mutableListOf<TaskRow>(
+            TaskRow.Header(if (items.isEmpty()) "$day · 할 일 없음" else "$day · ${items.size}개")
+        )
+        items.forEach { rows += TaskRow.Card(it) }
+        val undated = all.filter { it.dueAt == null && it.status != TaskStatus.DONE }
+        if (undated.isNotEmpty()) {
+            rows += TaskRow.Header("기한 없는 할 일 ${undated.size}개")
+            undated.forEach { rows += TaskRow.Card(it) }
+        }
+        dayAdapter.submitList(rows)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_DATE, selectedDate.toString())
+        outState.putString(KEY_MONTH, month.toString())
     }
 
     private fun openEditor(task: TaskItem) {
@@ -166,6 +276,7 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
 
     private fun render() {
         val b = _binding ?: return
+        renderCalendar()
         val shown = all.filter {
             (filter == null || it.status == filter) && (query.isEmpty() || it.title.contains(query, ignoreCase = true))
         }
@@ -198,9 +309,13 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+        _calendar = null
+        _root = null
     }
 
     companion object {
         private const val SEARCH_MIN = 5
+        private const val KEY_DATE = "calendar_date"
+        private const val KEY_MONTH = "calendar_month"
     }
 }
