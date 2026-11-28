@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -29,7 +30,16 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var adapter: AppAdapter
 
     private val postPermission =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateStatus() }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            // 거부됐는데 다시 물을 수도 없는 상태(두 번 거부)면 요청 창이 뜨지 않으므로 시스템 설정으로 안내
+            if (!granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            ) {
+                Toast.makeText(this, "설정에서 ‘알림 비서’의 알림을 허용해 주세요", Toast.LENGTH_LONG).show()
+                NotificationAccess.openAppNotificationSettings(this)
+            }
+            updateStatus()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,7 +56,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.postCard.visibility =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) View.VISIBLE else View.GONE
         binding.testButton.setOnClickListener {
-            TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+            if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
+                TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+            }
         }
         binding.clearInboxButton.setOnClickListener { confirmClearInbox() }
 
@@ -55,6 +67,12 @@ class SettingsActivity : AppCompatActivity() {
             onToggle = { entry, selected ->
                 Prefs.setAppSelected(this, entry.packageName, selected)
                 updateAppsSummary()
+            },
+            onFiltered = { count, query ->
+                // 검색 결과가 없으면 목록이 사라진 이유를 알려 준다 (로딩 중에는 표시하지 않음)
+                val noMatch = count == 0 && query.isNotEmpty() && binding.appsProgress.visibility != View.VISIBLE
+                binding.appsEmpty.visibility = if (noMatch) View.VISIBLE else View.GONE
+                binding.appsEmpty.text = "‘$query’와 일치하는 앱이 없어요"
             }
         )
         binding.appsRecycler.layoutManager = LinearLayoutManager(this)
@@ -112,7 +130,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
             }
             binding.appsProgress.visibility = View.GONE
-            adapter.setItems(apps)
+            adapter.setItems(apps) // 로딩 중 입력한 검색어가 있으면 여기서 결과 없음 안내가 갱신됨
         }
     }
 

@@ -16,6 +16,7 @@ import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
+import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.TestNotifier
 import kotlinx.coroutines.launch
@@ -51,8 +52,11 @@ class MainActivity : AppCompatActivity() {
             true
         }
         binding.fab.setOnClickListener {
+            if (!ClickGuard.allow()) return@setOnClickListener
             if (currentTab == R.id.nav_inbox) {
-                TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+                if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
+                    TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
+                }
             } else {
                 startActivity(ReviewActivity.newTask(this))
             }
@@ -127,18 +131,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        if (intent.getStringExtra(EXTRA_TAB) == TAB_TASKS) {
-            showTab(R.id.nav_tasks)
+        when (intent.getStringExtra(EXTRA_TAB)) {
+            TAB_TASKS -> showTab(R.id.nav_tasks)
+            TAB_INBOX -> showTab(R.id.nav_inbox)
         }
-        intent.getStringExtra(EXTRA_MESSAGE)?.let { showMessage(it) }
+        val deletedId = intent.getLongExtra(EXTRA_DELETED_TASK_ID, -1L)
+        val message = intent.getStringExtra(EXTRA_MESSAGE)
+        if (deletedId > 0) {
+            showDeletedWithUndo(deletedId)
+        } else if (message != null) {
+            showMessage(message)
+        }
         intent.removeExtra(EXTRA_TAB)
         intent.removeExtra(EXTRA_MESSAGE)
+        intent.removeExtra(EXTRA_DELETED_TASK_ID)
+    }
+
+    /** 편집 화면에서 삭제하고 돌아왔을 때: 목록에서 삭제할 때와 같이 '되돌리기' 제공 */
+    private fun showDeletedWithUndo(taskId: Long) {
+        val repo = Repository.get(this)
+        val deleted = repo.lastDeleted?.takeIf { it.task.id == taskId }
+        if (deleted == null) {
+            showMessage("할 일을 삭제했어요")
+            return
+        }
+        showMessage("할 일을 삭제했어요", "되돌리기") {
+            lifecycleScope.launch { repo.restoreTask(deleted) }
+        }
     }
 
     fun showMessage(message: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
         val bar = Snackbar.make(binding.coordinator, message, Snackbar.LENGTH_LONG)
         bar.anchorView = binding.fab
-        if (actionLabel != null && action != null) bar.setAction(actionLabel) { action() }
+        if (actionLabel != null && action != null) {
+            bar.setAction(actionLabel) { action() }
+            bar.duration = UNDO_DURATION_MS // 되돌리기처럼 눌러야 하는 동작은 기본(약 2.75초)보다 길게
+        }
         bar.show()
     }
 
@@ -157,15 +185,31 @@ class MainActivity : AppCompatActivity() {
         private const val TAG_INBOX = "inbox"
         private const val TAG_TASKS = "tasks"
         private const val KEY_TAB = "tab"
+        private const val UNDO_DURATION_MS = 5000
         const val EXTRA_TAB = "extra_tab"
         const val EXTRA_MESSAGE = "extra_message"
+        const val EXTRA_DELETED_TASK_ID = "extra_deleted_task_id"
         const val TAB_TASKS = "tasks"
+        const val TAB_INBOX = "inbox"
 
         /** 저장 후 할 일 탭으로 돌아가는 Intent */
         fun openTasks(context: Context, message: String): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_TAB, TAB_TASKS)
                 .putExtra(EXTRA_MESSAGE, message)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** 편집 화면에서 할 일을 삭제한 뒤 할 일 탭으로 돌아가며 '되돌리기'를 띄우는 Intent */
+        fun openTasksAfterDelete(context: Context, taskId: Long): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TAB, TAB_TASKS)
+                .putExtra(EXTRA_DELETED_TASK_ID, taskId)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** 수집한 알림을 보러 알림함 탭으로 가는 Intent (알림 탭 시) */
+        fun openInbox(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TAB, TAB_INBOX)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }

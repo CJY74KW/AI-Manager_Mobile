@@ -26,7 +26,24 @@ class CandidateAdapter(
 
     override fun onBindViewHolder(holder: VH, position: Int) = holder.bind(getItem(position))
 
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TIME }) {
+            holder.bindTime(getItem(position)) // 시간 표시만 갱신 (카드 전체를 다시 그리지 않음)
+        } else {
+            holder.bind(getItem(position))
+        }
+    }
+
+    /** '방금', 'N분 전' 같은 상대 시간 표시를 현재 시각 기준으로 다시 계산 */
+    fun refreshRelativeTimes() {
+        if (itemCount > 0) notifyItemRangeChanged(0, itemCount, PAYLOAD_TIME)
+    }
+
     inner class VH(private val b: ItemCandidateBinding) : RecyclerView.ViewHolder(b.root) {
+        fun bindTime(item: NotificationCandidate) {
+            b.timeText.text = DateText.relative(item.receivedAt)
+        }
+
         fun bind(item: NotificationCandidate) {
             val ctx = b.root.context
             b.appIcon.setImageDrawable(iconCache.getOrPut(item.packageName) {
@@ -37,7 +54,7 @@ class CandidateAdapter(
                 }
             })
             b.appName.text = item.appName
-            b.timeText.text = DateText.relative(item.receivedAt)
+            bindTime(item)
 
             b.categoryPill.text = item.category.label
             UiColors.applyPill(b.categoryPill, UiColors.category(ctx, item.category))
@@ -87,6 +104,8 @@ class CandidateAdapter(
     }
 
     companion object {
+        private const val PAYLOAD_TIME = "time"
+
         private val DIFF = object : DiffUtil.ItemCallback<NotificationCandidate>() {
             override fun areItemsTheSame(a: NotificationCandidate, b: NotificationCandidate) = a.id == b.id
             override fun areContentsTheSame(a: NotificationCandidate, b: NotificationCandidate) = a == b

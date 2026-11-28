@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 
 /**
@@ -21,6 +22,36 @@ import kotlinx.coroutines.launch
 class NotiListenerService : NotificationListenerService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private class Incoming(
+        val key: String,
+        val pkg: String,
+        val appName: String,
+        val title: String,
+        val text: String,
+        val postedAt: Long
+    )
+
+    /**
+     * 받은 순서대로 하나씩 저장하기 위한 큐.
+     * 알림마다 코루틴을 따로 띄우면 IO 스레드에서 순서가 뒤바뀌어 같은 알림의 이전 내용이
+     * 마지막에 저장될 수 있다.
+     */
+    private val queue = Channel<Incoming>(Channel.UNLIMITED)
+
+    override fun onCreate() {
+        super.onCreate()
+        scope.launch {
+            val repo = Repository.get(applicationContext)
+            for (item in queue) {
+                try {
+                    repo.handleIncoming(item.key, item.pkg, item.appName, item.title, item.text, item.postedAt)
+                } catch (e: Exception) {
+                    Log.e(TAG, "알림 저장 실패", e)
+                }
+            }
+        }
+    }
 
     override fun onListenerConnected() {
         Log.d(TAG, "Notification listener connected")
@@ -52,9 +83,7 @@ class NotiListenerService : NotificationListenerService() {
         val postedAt = sbn.postTime
         Log.d(TAG, "Collected [$appName] $title / $text")
 
-        scope.launch {
-            Repository.get(applicationContext).handleIncoming(key, pkg, appName, title, text, postedAt)
-        }
+        queue.trySend(Incoming(key, pkg, appName, title, text, postedAt))
     }
 
     private fun appLabel(pkg: String): String {
@@ -68,6 +97,7 @@ class NotiListenerService : NotificationListenerService() {
     }
 
     override fun onDestroy() {
+        queue.close()
         scope.cancel()
         super.onDestroy()
     }

@@ -35,7 +35,16 @@ class TestNotificationSheet : BottomSheetDialogFragment() {
     private val binding get() = _binding!!
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) send() else Toast.makeText(requireContext(), "알림 권한이 있어야 테스트 알림을 띄울 수 있어요", Toast.LENGTH_LONG).show()
+        when {
+            granted -> send()
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) -> {
+                // 두 번 거부해 요청 창이 더 이상 뜨지 않음 → 시스템 설정에서 켜도록 안내
+                Toast.makeText(requireContext(), "설정에서 ‘알림 비서’의 알림을 허용해 주세요", Toast.LENGTH_LONG).show()
+                NotificationAccess.openAppNotificationSettings(requireContext())
+            }
+            else -> Toast.makeText(requireContext(), "알림 권한이 있어야 테스트 알림을 띄울 수 있어요", Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

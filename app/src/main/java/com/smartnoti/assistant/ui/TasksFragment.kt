@@ -15,6 +15,7 @@ import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.FragmentListBinding
 import com.smartnoti.assistant.util.CalendarHelper
+import com.smartnoti.assistant.util.ClickGuard
 import kotlinx.coroutines.launch
 
 /** 할 일 목록: 기한순 조회, 상태 변경, 수정·삭제, 캘린더 추가 */
@@ -36,9 +37,8 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
         adapter = TaskAdapter(
             onClick = { openEditor(it) },
             onStatusClick = { task ->
-                val next = task.status.next()
                 viewLifecycleOwner.lifecycleScope.launch {
-                    repo.tasks.updateStatus(task.id, next, System.currentTimeMillis())
+                    repo.tasks.advanceStatus(task.id, System.currentTimeMillis())
                 }
             },
             onMoreClick = { anchor, task -> showMenu(anchor, task) }
@@ -66,6 +66,7 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
     }
 
     private fun openEditor(task: TaskItem) {
+        if (!ClickGuard.allow()) return
         startActivity(ReviewActivity.forTask(requireContext(), task.id))
     }
 
@@ -90,9 +91,9 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
             .setNegativeButton("취소", null)
             .setPositiveButton("삭제") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch {
-                    repo.deleteTask(task)
+                    val deleted = repo.deleteTask(task)
                     (activity as? MainActivity)?.showMessage("할 일을 삭제했어요", "되돌리기") {
-                        lifecycleScope.launch { repo.restoreTask(task) }
+                        lifecycleScope.launch { repo.restoreTask(deleted) }
                     }
                 }
             }

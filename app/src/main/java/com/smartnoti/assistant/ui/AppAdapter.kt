@@ -11,7 +11,9 @@ data class AppEntry(val packageName: String, val label: String, val icon: Drawab
 /** 수집 대상 앱 선택 목록 */
 class AppAdapter(
     private val isSelected: (String) -> Boolean,
-    private val onToggle: (AppEntry, Boolean) -> Unit
+    private val onToggle: (AppEntry, Boolean) -> Unit,
+    /** 필터 적용 후 (보이는 개수, 검색어) */
+    private val onFiltered: (Int, String) -> Unit = { _, _ -> }
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
 
     private var source: List<AppEntry> = emptyList()
@@ -33,6 +35,7 @@ class AppAdapter(
             it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
         }
         notifyDataSetChanged()
+        onFiltered(items.size, query)
     }
 
     override fun getItemCount() = items.size
