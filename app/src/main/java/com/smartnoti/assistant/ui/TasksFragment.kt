@@ -36,9 +36,8 @@ class TasksFragment : Fragment(R.layout.fragment_list) {
         adapter = TaskAdapter(
             onClick = { openEditor(it) },
             onStatusClick = { task ->
-                val next = task.status.next()
                 viewLifecycleOwner.lifecycleScope.launch {
-                    repo.tasks.updateStatus(task.id, next, System.currentTimeMillis())
+                    repo.tasks.advanceStatus(task.id, System.currentTimeMillis())
                 }
             },
             onMoreClick = { anchor, task -> showMenu(anchor, task) }

@@ -68,4 +68,16 @@ interface TaskDao {
 
     @Query("UPDATE tasks SET status = :status, updatedAt = :now WHERE id = :id")
     suspend fun updateStatus(id: Long, status: TaskStatus, now: Long)
+
+    /**
+     * 상태를 DB 의 현재 값 기준으로 한 단계 진행 (확인 필요 → 진행 중 → 완료 → 확인 필요).
+     * 화면에 보이던 값으로 계산하면 빠르게 두 번 누를 때 두 번째 탭이 같은 결과를 덮어써
+     * 한 단계만 진행되므로 한 번의 UPDATE 로 처리한다. (TaskStatus.next() 와 같은 순서)
+     */
+    @Query(
+        "UPDATE tasks SET status = CASE status " +
+            "WHEN 'TODO' THEN 'IN_PROGRESS' WHEN 'IN_PROGRESS' THEN 'DONE' ELSE 'TODO' END, " +
+            "updatedAt = :now WHERE id = :id"
+    )
+    suspend fun advanceStatus(id: Long, now: Long)
 }
