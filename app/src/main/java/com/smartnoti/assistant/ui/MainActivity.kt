@@ -127,8 +127,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIntent(intent: Intent?) {
         intent ?: return
-        if (intent.getStringExtra(EXTRA_TAB) == TAB_TASKS) {
-            showTab(R.id.nav_tasks)
+        when (intent.getStringExtra(EXTRA_TAB)) {
+            TAB_TASKS -> showTab(R.id.nav_tasks)
+            TAB_INBOX -> showTab(R.id.nav_inbox)
         }
         intent.getStringExtra(EXTRA_MESSAGE)?.let { showMessage(it) }
         intent.removeExtra(EXTRA_TAB)
@@ -160,12 +161,19 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_TAB = "extra_tab"
         const val EXTRA_MESSAGE = "extra_message"
         const val TAB_TASKS = "tasks"
+        const val TAB_INBOX = "inbox"
 
         /** 저장 후 할 일 탭으로 돌아가는 Intent */
         fun openTasks(context: Context, message: String): Intent =
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_TAB, TAB_TASKS)
                 .putExtra(EXTRA_MESSAGE, message)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+        /** 수집한 알림을 보러 알림함 탭으로 가는 Intent (알림 탭 시) */
+        fun openInbox(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TAB, TAB_INBOX)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }
