@@ -149,7 +149,6 @@ class ReviewActivity : AppCompatActivity() {
             c != null -> {
                 applyAnalysis(c)
                 setStatus(TaskStatus.TODO)
-                binding.dueHint.visibility = if (c.dueAt == null) View.VISIBLE else View.GONE
             }
             else -> {
                 setCategory(Category.GENERAL)
@@ -182,7 +181,11 @@ class ReviewActivity : AppCompatActivity() {
         binding.dateButton.text = date?.let { DateText.formatDate(it) } ?: "날짜 선택"
         binding.timeButton.text = dueTime?.let { DateText.formatTime(it) } ?: "시간 (선택)"
         binding.clearDueButton.visibility = if (date != null) View.VISIBLE else View.INVISIBLE
-        if (date != null) binding.dueHint.visibility = View.GONE
+        // 알림에서 기한을 찾지 못해 등록 검토 중이고 아직 날짜가 비어 있으면 안내.
+        // (화면 회전으로 다시 만들어질 때도 현재 상태로 다시 계산)
+        val c = candidate
+        val showHint = date == null && task == null && c != null && c.dueAt == null
+        binding.dueHint.visibility = if (showHint) View.VISIBLE else View.GONE
     }
 
     private fun pickDate() {
