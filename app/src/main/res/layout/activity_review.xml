@@ -321,7 +321,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="확인 필요" />
+                            android:text="시작 전" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnProgress"

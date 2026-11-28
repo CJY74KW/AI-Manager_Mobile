@@ -12,7 +12,7 @@ enum class Category(val label: String) {
 
 /** 할 일 진행 상태 */
 enum class TaskStatus(val label: String) {
-    TODO("확인 필요"),
+    TODO("시작 전"),
     IN_PROGRESS("진행 중"),
     DONE("완료");
 
