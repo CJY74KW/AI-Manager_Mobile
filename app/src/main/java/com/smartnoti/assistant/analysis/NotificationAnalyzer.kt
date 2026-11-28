@@ -79,7 +79,14 @@ object NotificationAnalyzer {
         val category = classify(full)
         val base = Instant.ofEpochMilli(receivedAt).atZone(zone).toLocalDateTime()
         val mainText = body.ifBlank { title }
-        val due = findDue(mainText, base) ?: if (body.isNotBlank()) findDue(title, base) else null
+        val subText = if (body.isNotBlank()) title else ""
+        // 날짜와 시간을 각각 본문 → 제목 순으로 찾는다.
+        // (제목 "12월 3일 팀 회의" + 본문 "오후 2시 시작" 처럼 정보가 나뉘어 있는 경우)
+        val due = combineDue(
+            findDate(mainText, base.toLocalDate()) ?: findDate(subText, base.toLocalDate()),
+            findTime(mainText) ?: findTime(subText),
+            base
+        )
         val dueAt = due?.let {
             it.date.atTime(it.time ?: LocalTime.of(23, 59)).atZone(zone).toInstant().toEpochMilli()
         }
@@ -109,9 +116,10 @@ object NotificationAnalyzer {
 
     // ------------------------------------------------------------------ 기한
 
-    fun findDue(text: String, base: LocalDateTime): Due? {
-        val date = findDate(text, base.toLocalDate())
-        val time = findTime(text)
+    fun findDue(text: String, base: LocalDateTime): Due? =
+        combineDue(findDate(text, base.toLocalDate()), findTime(text), base)
+
+    private fun combineDue(date: LocalDate?, time: LocalTime?, base: LocalDateTime): Due? {
         if (date == null && time == null) return null
         if (date == null) {
             // 시간만 있으면 수신일 기준, 이미 지난 시간이면 다음 날
@@ -222,7 +230,14 @@ object NotificationAnalyzer {
         val sentences = source.split(Regex("(?<=[.!?。])\\s+|\\n+"))
             .map { it.trim() }
             .filter { it.isNotEmpty() }
-        val sentence = sentences.firstOrNull { hasSignal(it) } ?: sentences.firstOrNull() ?: ""
+        // 1) 할 일 키워드가 있는 본문 문장
+        // 2) 본문에 키워드가 없고 알림 제목에 날짜·시간이 있으면 제목 (예: "12월 3일 팀 회의" / "오후 2시 시작합니다")
+        // 3) 날짜 표현이 있는 문장 → 첫 문장
+        val sentence = sentences.firstOrNull { hasKeyword(it) }
+            ?: notiTitle.takeIf { body.isNotBlank() && hasDateOrTime(it) }
+            ?: sentences.firstOrNull { hasSignal(it) }
+            ?: sentences.firstOrNull()
+            ?: ""
 
         var s = sentence.replace("[", " ").replace("]", " ")
         for (p in REMOVE_PATTERNS) s = p.replace(s, MARK)
@@ -245,8 +260,15 @@ object NotificationAnalyzer {
         return if (s.length > 40) s.take(40) + "…" else s
     }
 
+    private fun hasKeyword(sentence: String): Boolean =
+        KEYWORDS.values.any { list -> list.any { sentence.contains(it) } }
+
     private fun hasSignal(sentence: String): Boolean =
-        KEYWORDS.values.any { list -> list.any { sentence.contains(it) } } ||
+        hasKeyword(sentence) ||
             P_MD_KR.containsMatchIn(sentence) || P_RELATIVE.containsMatchIn(sentence) ||
             P_MD_SLASH.containsMatchIn(sentence)
+
+    private fun hasDateOrTime(text: String): Boolean =
+        listOf(P_FULL, P_MD_KR, P_MD_SLASH, P_RELATIVE, P_WEEKDAY, P_TIME_WORD, P_TIME_COLON, P_TIME_KR)
+            .any { it.containsMatchIn(text) }
 }
