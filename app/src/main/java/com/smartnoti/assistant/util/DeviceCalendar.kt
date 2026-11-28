@@ -1,11 +1,14 @@
 package com.smartnoti.assistant.util
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.LocalDate
@@ -82,6 +85,19 @@ object DeviceCalendar {
             }
         }
         return result
+    }
+
+    /** 캘린더 앱에서 일정 열기 */
+    fun open(context: Context, eventId: Long, beginMs: Long, endMs: Long) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMs)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs)
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, "일정을 열 수 있는 캘린더 앱이 없어요", Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** 오늘 하루의 일정 (아침 브리핑용) */

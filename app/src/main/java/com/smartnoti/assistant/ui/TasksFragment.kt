@@ -1,7 +1,5 @@
 package com.smartnoti.assistant.ui
 
-import android.content.ActivityNotFoundException
-import android.content.ContentUris
 import android.content.Intent
 import android.database.ContentObserver
 import android.net.Uri
@@ -260,15 +258,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
 
     private fun openEvent(event: DeviceEvent) {
         if (!ClickGuard.allow()) return
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
-            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs)
-            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMs)
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(requireContext(), "일정을 열 수 있는 캘린더 앱이 없어요", Toast.LENGTH_SHORT).show()
-        }
+        DeviceCalendar.open(requireContext(), event.eventId, event.beginMs, event.endMs)
     }
 
     private fun dayOf(ms: Long) = DateText.toDateTime(ms).toLocalDate()
