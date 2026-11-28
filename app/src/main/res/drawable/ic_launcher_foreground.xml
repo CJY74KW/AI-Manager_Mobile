@@ -1,21 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 알림(종) + 확인(체크): 알림에서 할 일을 확정한다 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <group
-        android:scaleX="2.3"
-        android:scaleY="2.3"
-        android:translateX="26.4"
-        android:translateY="25">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        android:scaleX="2.6"
+        android:scaleY="2.6"
+        android:translateX="22.8"
+        android:translateY="22.2">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2zM10.9,15.1L8,12.2l1.2,-1.2 1.7,1.7 3.9,-3.9 1.2,1.2z" />
     </group>
-    <path
-        android:fillColor="#FFFBBF24"
-        android:pathData="M72,66m-12,0a12,12 0,1 1,24 0a12,12 0,1 1,-24 0" />
-    <path
-        android:fillColor="#FF4F46E5"
-        android:pathData="M69.5,72.2l-5.2,-5.2 2.1,-2.1 3.1,3.1 7.6,-7.6 2.1,2.1z" />
 </vector>
