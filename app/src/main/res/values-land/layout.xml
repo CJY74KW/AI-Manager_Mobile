@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 가로 화면: 부제를 빼 상단을 한 줄로 -->
+    <bool name="show_subtitle">false</bool>
+</resources>

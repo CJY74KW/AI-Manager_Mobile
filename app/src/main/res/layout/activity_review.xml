@@ -24,7 +24,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
+            android:paddingHorizontal="@dimen/form_side_padding"
             android:paddingBottom="24dp">
 
             <!-- 원문 알림 -->
@@ -375,22 +375,24 @@
         android:layout_height="wrap_content"
         android:background="@color/md_card"
         android:elevation="8dp"
-        android:orientation="vertical"
+        android:orientation="@integer/action_orientation"
         android:paddingHorizontal="16dp"
         android:paddingVertical="6dp">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
-            android:layout_width="match_parent"
+            android:layout_width="@dimen/action_width"
             android:layout_height="52dp"
+            android:layout_weight="@integer/action_weight"
             android:text="할 일로 저장"
             app:icon="@drawable/ic_check_circle" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/calendarButton"
             style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="match_parent"
+            android:layout_width="@dimen/action_width"
             android:layout_height="48dp"
+            android:layout_weight="@integer/action_weight"
             android:text="저장하고 캘린더에 추가"
             app:icon="@drawable/ic_calendar" />
     </LinearLayout>
