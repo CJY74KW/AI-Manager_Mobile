@@ -2,6 +2,7 @@ package com.smartnoti.assistant.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
@@ -13,6 +14,7 @@ import androidx.core.view.ViewCompat
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
+import com.smartnoti.assistant.util.DeviceEvent
 import com.smartnoti.assistant.util.UiColors
 import java.time.LocalDate
 import java.time.YearMonth
@@ -36,7 +38,12 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
         orientation = VERTICAL
     }
 
-    fun show(month: YearMonth, selected: LocalDate, tasks: Map<LocalDate, List<TaskItem>>) {
+    fun show(
+        month: YearMonth,
+        selected: LocalDate,
+        tasks: Map<LocalDate, List<TaskItem>>,
+        events: Map<LocalDate, List<DeviceEvent>> = emptyMap()
+    ) {
         removeAllViews()
         addView(weekdayRow())
         val first = month.atDay(1)
@@ -45,7 +52,7 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
             val row = LinearLayout(context)
             repeat(7) {
                 row.addView(
-                    cell(day, month, selected, tasks[day].orEmpty()),
+                    cell(day, month, selected, tasks[day].orEmpty(), events[day].orEmpty()),
                     LayoutParams(0, dp(CELL_DP), 1f)
                 )
                 day = day.plusDays(1)
@@ -66,7 +73,13 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
         }
     }
 
-    private fun cell(day: LocalDate, month: YearMonth, selected: LocalDate, items: List<TaskItem>): LinearLayout {
+    private fun cell(
+        day: LocalDate,
+        month: YearMonth,
+        selected: LocalDate,
+        items: List<TaskItem>,
+        events: List<DeviceEvent>
+    ): LinearLayout {
         val inMonth = YearMonth.from(day) == month
         val isToday = day == LocalDate.now()
         return LinearLayout(context).apply {
@@ -95,10 +108,12 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
                 }
             }, LayoutParams(dp(22), dp(22)).apply { gravity = Gravity.CENTER_HORIZONTAL })
 
-            items.take(MAX_BARS).forEach { addView(bar(it), barParams()) }
-            if (items.size > MAX_BARS) {
+            // 내 할 일을 먼저, 남는 자리에 캘린더 일정
+            val bars = items.map { bar(it) } + events.map { eventBar(it) }
+            bars.take(MAX_BARS).forEach { addView(it, barParams()) }
+            if (bars.size > MAX_BARS) {
                 addView(TextView(context).apply {
-                    text = "+${items.size - MAX_BARS}"
+                    text = "+${bars.size - MAX_BARS}"
                     textSize = 9f
                     gravity = Gravity.CENTER
                     includeFontPadding = false
@@ -108,7 +123,8 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
             alpha = if (inMonth) 1f else 0.38f
             contentDescription = "${day.monthValue}월 ${day.dayOfMonth}일" +
                 (if (isToday) ", 오늘" else "") +
-                (if (items.isEmpty()) "" else ", 할 일 ${items.size}개")
+                (if (items.isEmpty()) "" else ", 할 일 ${items.size}개") +
+                (if (events.isEmpty()) "" else ", 일정 ${events.size}개")
             isSelected = day == selected
             isFocusable = true
             setOnClickListener { onDayClick(day) }
@@ -130,6 +146,22 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
             paintFlags = paintFlags or android.graphics.Paint.STRIKE_THRU_TEXT_FLAG
             alpha = 0.55f
         }
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** 캘린더 일정: 할 일 막대와 구분되게 테두리 + 캘린더 색 */
+    private fun eventBar(event: DeviceEvent) = TextView(context).apply {
+        text = event.title
+        textSize = 9f
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        includeFontPadding = false
+        setPadding(dp(3), dp(1), dp(2), dp(1))
+        background = GradientDrawable().apply {
+            cornerRadius = dp(3).toFloat()
+            setStroke(dp(1), event.color)
+        }
+        setTextColor(color(R.color.md_on_secondary_container))
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 

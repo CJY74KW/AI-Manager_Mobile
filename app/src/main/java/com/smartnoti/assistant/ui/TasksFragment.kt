@@ -1,7 +1,15 @@
 package com.smartnoti.assistant.ui
 
+import android.content.ActivityNotFoundException
+import android.content.ContentUris
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.CalendarContract
+import android.provider.Settings
 import android.view.View
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -22,8 +30,13 @@ import com.smartnoti.assistant.databinding.ViewCalendarHeaderBinding
 import com.smartnoti.assistant.util.CalendarHelper
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.DateText
+import com.smartnoti.assistant.util.DeviceCalendar
+import com.smartnoti.assistant.util.DeviceEvent
 import com.smartnoti.assistant.util.Prefs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -39,6 +52,26 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private lateinit var dayAdapter: TaskAdapter
     private var selectedDate: LocalDate = LocalDate.now()
     private var month: YearMonth = YearMonth.now()
+
+    // ---- 기기 캘린더 일정 (읽기 전용) ----
+    private lateinit var eventAdapter: EventAdapter
+    private var events: Map<LocalDate, List<DeviceEvent>> = emptyMap()
+    private var hasDeviceCalendars = true
+    private var eventsJob: Job? = null
+
+    private val calendarPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                loadEvents()
+            } else if (!shouldShowRequestPermissionRationale(DeviceCalendar.PERMISSION)) {
+                // 다시 물을 수 없는 상태 → 앱 정보 화면에서 직접 허용
+                Toast.makeText(requireContext(), "설정의 권한에서 ‘캘린더’를 허용해 주세요", Toast.LENGTH_LONG).show()
+                startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(Uri.fromParts("package", requireContext().packageName, null))
+                )
+            }
+        }
 
     /** 달력에서 '할 일 추가'를 누르면 선택한 날짜를 기한으로 채운다 (목록 보기면 null) */
     val dateForNewTask: LocalDate?
@@ -122,7 +155,16 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             onStatusClick = { anchor, task -> showStatusMenu(anchor, task) },
             onMoreClick = { anchor, task -> showMenu(anchor, task) }
         )
-        root.calendarRecycler.adapter = ConcatAdapter(SingleViewAdapter(header.root), dayAdapter)
+        eventAdapter = EventAdapter { openEvent(it) }
+        root.calendarRecycler.adapter = ConcatAdapter(SingleViewAdapter(header.root), dayAdapter, eventAdapter)
+        header.calendarStatus.setOnClickListener {
+            if (!DeviceCalendar.hasPermission(requireContext())) {
+                calendarPermission.launch(DeviceCalendar.PERMISSION)
+            } else {
+                // 계정이 없으면 계정 추가 화면으로
+                runCatching { startActivity(Intent(Settings.ACTION_SYNC_SETTINGS)) }
+            }
+        }
         root.calendarRecycler.itemAnimator = null
         root.calendarRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -160,8 +202,47 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
 
     private fun select(date: LocalDate) {
         selectedDate = date
+        val changed = YearMonth.from(date) != month
         month = YearMonth.from(date)
         renderCalendar()
+        if (changed) loadEvents()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        loadEvents() // 캘린더 앱에서 바꾼 내용·권한 변경 반영
+    }
+
+    /** 보이는 달(앞뒤 주 포함)의 기기 일정을 백그라운드에서 읽는다 */
+    private fun loadEvents() {
+        if (_calendar == null) return
+        val context = requireContext().applicationContext
+        val target = month
+        eventsJob?.cancel()
+        eventsJob = viewLifecycleOwner.lifecycleScope.launch {
+            val (found, any) = withContext(Dispatchers.IO) {
+                val from = target.atDay(1).minusDays(7)
+                val to = target.atEndOfMonth().plusDays(7)
+                val allowed = DeviceCalendar.hasPermission(context)
+                DeviceCalendar.eventsByDay(context, from, to) to (!allowed || DeviceCalendar.hasCalendars(context))
+            }
+            events = found
+            hasDeviceCalendars = any
+            renderCalendar()
+        }
+    }
+
+    private fun openEvent(event: DeviceEvent) {
+        if (!ClickGuard.allow()) return
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, event.eventId))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, event.beginMs)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, event.endMs)
+        try {
+            startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(requireContext(), "일정을 열 수 있는 캘린더 앱이 없어요", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun dayOf(ms: Long) = DateText.toDateTime(ms).toLocalDate()
@@ -172,7 +253,16 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             .sortedWith(compareBy<TaskItem> { it.status == TaskStatus.DONE }.thenBy { it.dueAt })
             .groupBy { dayOf(it.dueAt!!) }
         header.monthText.text = "${month.year}년 ${month.monthValue}월"
-        header.monthView.show(month, selectedDate, byDay)
+        header.monthView.show(month, selectedDate, byDay, events)
+
+        val status = when {
+            !DeviceCalendar.hasPermission(requireContext()) -> "구글 캘린더 일정도 함께 보기 · 눌러서 연결"
+            !hasDeviceCalendars -> "기기에 캘린더가 없어요 · 눌러서 Google 계정 추가"
+            else -> null
+        }
+        header.calendarStatus.text = status
+        header.calendarStatus.visibility = if (status == null) View.GONE else View.VISIBLE
+        eventAdapter.submit(events[selectedDate].orEmpty())
 
         val items = byDay[selectedDate].orEmpty()
         val day = DateText.formatDate(selectedDate)

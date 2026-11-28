@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">
@@ -43,6 +44,25 @@
             android:rotation="180"
             android:src="@drawable/ic_arrow_back" />
     </LinearLayout>
+
+    <!-- 기기 캘린더 연결 안내 (연결되면 숨김) -->
+    <TextView
+        android:id="@+id/calendarStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="4dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_extract"
+        android:drawablePadding="10dp"
+        android:gravity="center_vertical"
+        android:minHeight="48dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp"
+        android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
+        android:textColor="?attr/colorOnPrimaryContainer"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/ic_calendar"
+        app:drawableTint="?attr/colorPrimary" />
 
     <com.smartnoti.assistant.ui.MonthCalendarView
         android:id="@+id/monthView"
