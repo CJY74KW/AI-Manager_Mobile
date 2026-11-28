@@ -1,5 +1,6 @@
 package com.smartnoti.assistant.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -41,5 +42,7 @@ data class TaskItem(
     val sourceCandidateId: Long? = null,
     val sourceApp: String? = null,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    /** 어디서 하는 일인지 (아침 브리핑에 표시). DB v2 에서 추가 */
+    @ColumnInfo(defaultValue = "''") val location: String = ""
 )

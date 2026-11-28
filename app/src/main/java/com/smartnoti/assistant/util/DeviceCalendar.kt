@@ -21,7 +21,8 @@ data class DeviceEvent(
     val endMs: Long,
     val allDay: Boolean,
     val calendarName: String,
-    val color: Int
+    val color: Int,
+    val location: String = ""
 )
 
 /**
@@ -54,7 +55,8 @@ object DeviceCalendar {
         }.build()
         val projection = arrayOf(
             Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
-            Instances.ALL_DAY, Instances.CALENDAR_DISPLAY_NAME, Instances.DISPLAY_COLOR
+            Instances.ALL_DAY, Instances.CALENDAR_DISPLAY_NAME, Instances.DISPLAY_COLOR,
+            Instances.EVENT_LOCATION
         )
         val result = sortedMapOf<LocalDate, MutableList<DeviceEvent>>()
         runCatching {
@@ -70,7 +72,8 @@ object DeviceCalendar {
                         endMs = c.getLong(3),
                         allDay = c.getInt(4) == 1,
                         calendarName = c.getString(5).orEmpty(),
-                        color = c.getInt(6) or 0xFF000000.toInt()
+                        color = c.getInt(6) or 0xFF000000.toInt(),
+                        location = c.getString(7).orEmpty().trim()
                     )
                     daysOf(event.beginMs, event.endMs, event.allDay, zone)
                         .filter { it >= from && it <= to }
@@ -80,6 +83,10 @@ object DeviceCalendar {
         }
         return result
     }
+
+    /** 오늘 하루의 일정 (아침 브리핑용) */
+    fun eventsOn(context: Context, day: LocalDate): List<DeviceEvent> =
+        eventsByDay(context, day, day)[day].orEmpty()
 
     /** 일정이 걸쳐 있는 날짜들. 종료 시각은 포함하지 않는다(자정에 끝나면 그날은 제외). */
     fun daysOf(beginMs: Long, endMs: Long, allDay: Boolean, zone: ZoneId): List<LocalDate> {
