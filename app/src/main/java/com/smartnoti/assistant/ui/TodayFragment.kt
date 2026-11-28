@@ -1,5 +1,6 @@
 package com.smartnoti.assistant.ui
 
+import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.database.ContentObserver
@@ -25,7 +26,9 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
+import com.smartnoti.assistant.briefing.Briefing
 import com.smartnoti.assistant.briefing.DailyPlanner
 import com.smartnoti.assistant.briefing.DailyPlanner.Group
 import com.smartnoti.assistant.briefing.DailyPlanner.Kind
@@ -40,6 +43,7 @@ import com.smartnoti.assistant.databinding.ViewTodayHeaderBinding
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.DeviceCalendar
 import com.smartnoti.assistant.util.DeviceEvent
+import com.smartnoti.assistant.util.Prefs
 import com.smartnoti.assistant.util.UiColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +52,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -101,6 +106,9 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
                 if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
             }
         })
+        header.briefingButton.setOnClickListener { showBriefingOptions() }
+        header.sendNowButton.setOnClickListener { sendBriefingNow() }
+
         header.calendarStatus.setOnClickListener {
             if (!DeviceCalendar.hasPermission(requireContext())) {
                 calendarPermission.launch(DeviceCalendar.PERMISSION)
@@ -178,6 +186,11 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
                 }
             }
         }
+        header.briefingButton.text = if (Prefs.briefingEnabled(requireContext())) {
+            "매일 ${Prefs.briefingTime(requireContext()).format(TIME)} 아침 브리핑"
+        } else {
+            "아침 브리핑 꺼짐"
+        }
         header.ruleText.text = "순서: ${DailyPlanner.RULE}"
         header.ruleText.visibility = if (ranked.size > 1) View.VISIBLE else View.GONE
 
@@ -202,6 +215,43 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
             R.id.nav_today,
             if (ranked.isEmpty()) "" else "꼭 할 일 ${ranked.size}개 · 완료 ${plan.doneToday}개"
         )
+    }
+
+    /** 아침 브리핑 시간 바꾸기 / 켜고 끄기 */
+    private fun showBriefingOptions() {
+        val context = requireContext()
+        val enabled = Prefs.briefingEnabled(context)
+        val time = Prefs.briefingTime(context)
+        MaterialAlertDialogBuilder(context)
+            .setTitle("아침 브리핑")
+            .setMessage("매일 정한 시각에 오늘 꼭 할 일을 순서대로 알림으로 보내요.")
+            .setPositiveButton(if (enabled) "시간 바꾸기" else "켜기") { _, _ ->
+                TimePickerDialog(context, { _, h, m ->
+                    Prefs.setBriefingTime(context, LocalTime.of(h, m))
+                    Prefs.setBriefingEnabled(context, true)
+                    Briefing.schedule(context)
+                    render()
+                    (activity as? MainActivity)?.showMessage("매일 ${LocalTime.of(h, m).format(TIME)}에 알려 드릴게요")
+                }, time.hour, time.minute, true).show()
+            }
+            .setNegativeButton(if (enabled) "끄기" else "취소") { _, _ ->
+                if (enabled) {
+                    Prefs.setBriefingEnabled(context, false)
+                    Briefing.schedule(context)
+                    render()
+                }
+            }
+            .show()
+    }
+
+    private fun sendBriefingNow() {
+        val app = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val sent = withContext(Dispatchers.IO) { Briefing.post(app) }
+            (activity as? MainActivity)?.showMessage(
+                if (sent) "오늘 계획을 알림으로 보냈어요" else "알림 권한이 꺼져 있어 보낼 수 없어요 · 설정에서 허용해 주세요"
+            )
+        }
     }
 
     private fun open(item: PlanItem) {
@@ -230,6 +280,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
 
     private companion object {
         val DATE_TITLE: DateTimeFormatter = DateTimeFormatter.ofPattern("M월 d일 EEEE", Locale.KOREAN)
+        val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     }
 }
 

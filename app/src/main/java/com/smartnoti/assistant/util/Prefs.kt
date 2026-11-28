@@ -32,6 +32,18 @@ object Prefs {
     fun setTasksAsList(context: Context, list: Boolean) =
         sp(context).edit().putBoolean("tasks_as_list", list).apply()
 
+    /** 아침 브리핑 (기본: 켜짐, 08:00) */
+    fun briefingEnabled(context: Context): Boolean = sp(context).getBoolean("briefing_enabled", true)
+
+    fun setBriefingEnabled(context: Context, enabled: Boolean) =
+        sp(context).edit().putBoolean("briefing_enabled", enabled).apply()
+
+    fun briefingTime(context: Context): java.time.LocalTime =
+        java.time.LocalTime.ofSecondOfDay(sp(context).getInt("briefing_minutes", 8 * 60) * 60L)
+
+    fun setBriefingTime(context: Context, time: java.time.LocalTime) =
+        sp(context).edit().putInt("briefing_minutes", time.hour * 60 + time.minute).apply()
+
     fun nextTestId(context: Context): Int {
         val id = sp(context).getInt(KEY_LAST_TEST_ID, 1000) + 1
         sp(context).edit().putInt(KEY_LAST_TEST_ID, id).apply()

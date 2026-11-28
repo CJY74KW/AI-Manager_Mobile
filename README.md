@@ -1,6 +1,7 @@
 # 알림 비서 (스마트 알림 비서 앱)
 
 수업 공지·팀 메시지 알림에서 할 일과 기한을 추출하고, 사용자가 검토한 뒤 할 일로 저장하는 Android 앱 (Kotlin, XML).
+매일 아침에는 내 할 일과 구글 캘린더 일정을 합쳐 **오늘 꼭 해야 할 일을 1, 2, 3… 순서로** 한 번에 알려 줍니다.
 
 ## 실행 방법 (Android Studio)
 
@@ -34,6 +35,16 @@
 
 > AVD의 Google Calendar는 일정 저장에 Google 계정 로그인이 필요합니다. 시연 전 캘린더 앱을 한 번 열어 로그인(또는 계정 없이 사용 가능한 캘린더 앱 설치)해 두세요.
 
+## 오늘 탭과 아침 브리핑
+
+- 첫 화면 **오늘** 탭에 오늘 꼭 할 일이 순번 카드(무엇을 · 언제 · 어디서)로 정리됩니다.
+- 순서 규칙: **기한 지난 일 → 시간 약속(시각 순) → 오늘 마감**
+  - 시간 약속: 구글 캘린더의 시간 일정, ‘일정’ 분류에 시각이 있는 할 일
+  - 오늘 마감: 진행 중인 일 → 마감 시각이 이른 일 → 제출 > 요청 > 일정 > 일반
+  - 종일 일정과 이미 끝난 일정은 번호 없이 아래에 참고로 표시
+- 매일 **08:00**(오늘 탭에서 시간 변경·끄기)에 같은 순서를 알림 한 개로 보냅니다. **지금 받기**로 바로 확인할 수 있습니다.
+- 할 일에 **장소**를 적으면 카드와 알림에 함께 표시됩니다.
+
 ## 구조
 
 ```
@@ -41,7 +52,9 @@ app/src/main/java/com/smartnoti/assistant/
 ├─ analysis/NotificationAnalyzer.kt   규칙 기반 분류·제목·기한 추출 (외부 AI API 없음)
 ├─ service/NotiListenerService.kt     NotificationListenerService – 선택한 앱 알림 수집
 ├─ data/                              Room(SQLite): candidates(알림 후보) / tasks(할 일) 분리 저장
-├─ ui/MainActivity.kt                 알림함·할 일 탭 (Fragment), 하단 내비게이션(가로 화면은 왼쪽 레일)
+├─ briefing/                         오늘 계획 순서(DailyPlanner) · 아침 브리핑 알람·알림(Briefing)
+├─ ui/TodayFragment.kt                오늘 탭: 순번 매긴 오늘 계획
+├─ ui/MainActivity.kt                 오늘·알림함·할 일 탭 (Fragment), 하단 내비게이션(가로 화면은 왼쪽 레일)
 ├─ ui/ReviewActivity.kt               등록 검토·편집 (명시적 Intent + ID 전달, 날짜/시간 선택기)
 ├─ ui/SettingsActivity.kt             권한 상태, 수집 대상 앱 선택, 테스트 알림
 └─ util/CalendarHelper.kt             Intent.ACTION_INSERT + CalendarContract

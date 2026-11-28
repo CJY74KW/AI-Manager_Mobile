@@ -15,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
+import com.smartnoti.assistant.briefing.Briefing
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
 import com.smartnoti.assistant.util.ClickGuard
@@ -39,6 +40,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         TestNotifier.ensureChannel(this)
+        Briefing.ensureChannel(this)
+        Briefing.schedule(this) // 매일 아침 브리핑 예약 (설정이 꺼져 있으면 취소)
 
         binding.toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.action_settings) {

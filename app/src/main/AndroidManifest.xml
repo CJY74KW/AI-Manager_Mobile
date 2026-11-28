@@ -5,6 +5,9 @@
     <!-- Android 13+ 테스트 알림 발송 권한 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- 재부팅 후 아침 브리핑 다시 예약 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- 기기 캘린더(구글 일정 포함)를 앱 달력에 함께 표시: 읽기 전용, 사용자가 연결할 때 요청 -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
 
@@ -50,6 +53,18 @@
             android:name=".ui.SettingsActivity"
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
+
+        <!-- 아침 브리핑: 알람 수신 + 재부팅·업데이트·시간 변경 시 다시 예약 (시스템 방송만 받음) -->
+        <receiver
+            android:name=".briefing.BriefingReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".service.NotiListenerService"
