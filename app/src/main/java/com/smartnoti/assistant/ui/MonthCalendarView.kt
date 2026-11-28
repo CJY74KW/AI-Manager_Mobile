@@ -197,7 +197,7 @@ class MonthCalendarView @JvmOverloads constructor(context: Context, attrs: Attri
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private companion object {
-        const val CELL_DP = 52
+        const val CELL_DP = 64
         const val MAX_BARS = 2
     }
 }

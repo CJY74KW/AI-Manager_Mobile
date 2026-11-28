@@ -3,8 +3,11 @@ package com.smartnoti.assistant.ui
 import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Intent
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.View
@@ -58,11 +61,18 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private var events: Map<LocalDate, List<DeviceEvent>> = emptyMap()
     private var hasDeviceCalendars = true
     private var eventsJob: Job? = null
+    private var observing = false
+
+    /** 동기화 등으로 기기 캘린더가 바뀌면 화면을 켜 둔 채로도 다시 읽는다 */
+    private val calendarObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) = loadEvents()
+    }
 
     private val calendarPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
                 loadEvents()
+                observeCalendar()
             } else if (!shouldShowRequestPermissionRationale(DeviceCalendar.PERMISSION)) {
                 // 다시 물을 수 없는 상태 → 앱 정보 화면에서 직접 허용
                 Toast.makeText(requireContext(), "설정의 권한에서 ‘캘린더’를 허용해 주세요", Toast.LENGTH_LONG).show()
@@ -211,11 +221,27 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     override fun onResume() {
         super.onResume()
         loadEvents() // 캘린더 앱에서 바꾼 내용·권한 변경 반영
+        observeCalendar()
+    }
+
+    private fun observeCalendar() {
+        val context = requireContext()
+        if (observing || !DeviceCalendar.hasPermission(context)) return
+        context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, calendarObserver)
+        observing = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (observing) {
+            requireContext().contentResolver.unregisterContentObserver(calendarObserver)
+            observing = false
+        }
     }
 
     /** 보이는 달(앞뒤 주 포함)의 기기 일정을 백그라운드에서 읽는다 */
     private fun loadEvents() {
-        if (_calendar == null) return
+        if (_calendar == null || view == null) return
         val context = requireContext().applicationContext
         val target = month
         eventsJob?.cancel()
