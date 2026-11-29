@@ -11,32 +11,64 @@ import androidx.recyclerview.widget.RecyclerView
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
+import com.smartnoti.assistant.databinding.ItemEventBinding
 import com.smartnoti.assistant.databinding.ItemInboxHeaderBinding
 import com.smartnoti.assistant.databinding.ItemTaskBinding
 import com.smartnoti.assistant.util.DateText
+import com.smartnoti.assistant.util.DeviceEvent
 import com.smartnoti.assistant.util.UiColors
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 
-/** 할 일 목록의 한 줄: 머리글(달력의 날짜 등) 또는 할 일 카드 */
+/** 할 일 목록의 한 줄: 머리글(달력의 날짜 등), 할 일 카드, 기기 캘린더 일정 카드(읽기 전용) */
 sealed interface TaskRow {
     data class Header(val label: String) : TaskRow
     data class Card(val item: TaskItem) : TaskRow
+    data class Event(val event: DeviceEvent) : TaskRow
+}
+
+/** 할 일 목록 보기: 내 할 일과 캘린더 일정을 시간순으로 섞는다 */
+object TaskListRows {
+    /**
+     * 할 일은 기한, 일정은 시작 시각 기준. 기한 없는 할 일은 맨 뒤.
+     * 같은 시각이면 할 일을 먼저 둔다. 종일 일정은 그날 0시로 본다.
+     */
+    fun merge(tasks: List<TaskItem>, events: List<DeviceEvent>, zone: ZoneId = ZoneId.systemDefault()): List<TaskRow> {
+        val keyed = tasks.map { (it.dueAt ?: Long.MAX_VALUE) to (TaskRow.Card(it) as TaskRow) } +
+            events.map { startOf(it, zone) to (TaskRow.Event(it) as TaskRow) }
+        return keyed.sortedWith(compareBy<Pair<Long, TaskRow>> { it.first }.thenBy { if (it.second is TaskRow.Card) 0 else 1 })
+            .map { it.second }
+    }
+
+    private fun startOf(e: DeviceEvent, zone: ZoneId): Long =
+        if (e.allDay) {
+            Instant.ofEpochMilli(e.beginMs).atOffset(ZoneOffset.UTC).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        } else {
+            e.beginMs
+        }
 }
 
 /** 할 일 목록 어댑터 */
 class TaskAdapter(
     private val onClick: (TaskItem) -> Unit,
     private val onStatusClick: (View, TaskItem) -> Unit,
-    private val onMoreClick: (View, TaskItem) -> Unit
+    private val onMoreClick: (View, TaskItem) -> Unit,
+    private val onEventClick: (DeviceEvent) -> Unit = {}
 ) : ListAdapter<TaskRow, RecyclerView.ViewHolder>(DIFF) {
 
-    override fun getItemViewType(position: Int) = if (getItem(position) is TaskRow.Header) TYPE_HEADER else TYPE_CARD
+    override fun getItemViewType(position: Int) = when (getItem(position)) {
+        is TaskRow.Header -> TYPE_HEADER
+        is TaskRow.Card -> TYPE_CARD
+        is TaskRow.Event -> TYPE_EVENT
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == TYPE_HEADER) {
-            HeaderVH(ItemInboxHeaderBinding.inflate(inflater, parent, false))
-        } else {
-            VH(ItemTaskBinding.inflate(inflater, parent, false))
+        return when (viewType) {
+            TYPE_HEADER -> HeaderVH(ItemInboxHeaderBinding.inflate(inflater, parent, false))
+            TYPE_EVENT -> EventVH(ItemEventBinding.inflate(inflater, parent, false))
+            else -> VH(ItemTaskBinding.inflate(inflater, parent, false))
         }
     }
 
@@ -44,6 +76,14 @@ class TaskAdapter(
         when (val row = getItem(position)) {
             is TaskRow.Header -> (holder as HeaderVH).bind(row)
             is TaskRow.Card -> (holder as VH).bind(row.item)
+            is TaskRow.Event -> (holder as EventVH).bind(row.event)
+        }
+    }
+
+    inner class EventVH(private val b: ItemEventBinding) : RecyclerView.ViewHolder(b.root) {
+        fun bind(event: DeviceEvent) {
+            b.sectionText.visibility = View.GONE
+            b.bindEvent(event, withDate = true, onClick = onEventClick)
         }
     }
 
@@ -112,11 +152,14 @@ class TaskAdapter(
     companion object {
         private const val TYPE_HEADER = 0
         private const val TYPE_CARD = 1
+        private const val TYPE_EVENT = 2
 
         private val DIFF = object : DiffUtil.ItemCallback<TaskRow>() {
             override fun areItemsTheSame(a: TaskRow, b: TaskRow) = when {
                 a is TaskRow.Card && b is TaskRow.Card -> a.item.id == b.item.id
                 a is TaskRow.Header && b is TaskRow.Header -> a.label == b.label
+                // 반복 일정은 같은 eventId 가 여러 번 나오므로 시작 시각까지 비교
+                a is TaskRow.Event && b is TaskRow.Event -> a.event.eventId == b.event.eventId && a.event.beginMs == b.event.beginMs
                 else -> false
             }
             override fun areContentsTheSame(a: TaskRow, b: TaskRow) = a == b

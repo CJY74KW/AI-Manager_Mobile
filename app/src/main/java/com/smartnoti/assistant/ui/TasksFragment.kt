@@ -39,7 +39,7 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** 할 일 목록: 기한순 조회, 상태 변경, 수정·삭제, 캘린더 추가 */
+/** 할 일 목록: 기한순 조회(목록 보기에는 앞으로 2주의 캘린더 일정도 함께), 상태 변경, 수정·삭제, 캘린더 추가 */
 class TasksFragment : Fragment(R.layout.fragment_tasks) {
 
     private var _binding: FragmentListBinding? = null
@@ -55,6 +55,8 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     // ---- 기기 캘린더 일정 (읽기 전용) ----
     private lateinit var eventAdapter: EventAdapter
     private var events: Map<LocalDate, List<DeviceEvent>> = emptyMap()
+    /** 목록 보기에 함께 보여 줄 오늘부터 [LIST_DAYS] 일 동안의 일정 */
+    private var upcoming: List<DeviceEvent> = emptyList()
     private var hasDeviceCalendars = true
     private var eventsJob: Job? = null
     private var observing = false
@@ -99,7 +101,8 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         adapter = TaskAdapter(
             onClick = { openEditor(it) },
             onStatusClick = { anchor, task -> showStatusMenu(anchor, task) },
-            onMoreClick = { anchor, task -> showMenu(anchor, task) }
+            onMoreClick = { anchor, task -> showMenu(anchor, task) },
+            onEventClick = { openEvent(it) }
         )
         binding.recycler.layoutManager =
             LinearLayoutManager(requireContext())
@@ -212,7 +215,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         }
     }
 
-    /** 보이는 달(앞뒤 주 포함)의 기기 일정을 백그라운드에서 읽는다 */
+    /** 보이는 달(앞뒤 주 포함)과 목록 보기용(오늘부터 2주) 기기 일정을 백그라운드에서 읽는다 */
     private fun loadEvents() {
         if (_calendar == null || view == null) return
         val context = requireContext().applicationContext
@@ -225,9 +228,10 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
                 val allowed = DeviceCalendar.hasPermission(context)
                 DeviceCalendar.eventsByDay(context, from, to) to (!allowed || DeviceCalendar.hasCalendars(context))
             }
+            upcoming = withContext(Dispatchers.IO) { DeviceCalendar.upcoming(context, LocalDate.now(), LIST_DAYS) }
             events = found
             hasDeviceCalendars = any
-            renderCalendar()
+            render()
         }
     }
 
@@ -330,12 +334,13 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private fun render() {
         val b = _binding ?: return
         renderCalendar()
-        // 기한순 (DB 조회 순서 그대로)
+        // 기한순. '전체'에서는 캘린더 일정도 시간순으로 함께 (상태로 거를 때는 내 할 일만)
         val shown = all.filter { filter == null || it.status == filter }
-        adapter.submitList(shown.map { TaskRow.Card(it) })
+        val rows = if (filter == null) TaskListRows.merge(shown, upcoming) else shown.map { TaskRow.Card(it) }
+        adapter.submitList(rows)
         chips.updateCounts { key -> all.count { key == null || it.status == key } }
 
-        val empty = shown.isEmpty()
+        val empty = rows.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
             if (all.isEmpty()) {
@@ -358,5 +363,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     companion object {
         private const val KEY_DATE = "calendar_date"
         private const val KEY_MONTH = "calendar_month"
+        private const val LIST_DAYS = 14L
     }
 }

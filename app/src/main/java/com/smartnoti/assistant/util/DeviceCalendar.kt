@@ -100,6 +100,12 @@ object DeviceCalendar {
         }
     }
 
+    /** [from] 부터 [days] 일 동안의 일정. 여러 날 일정·반복 일정은 회차마다 한 번만, 시작 순 */
+    fun upcoming(context: Context, from: LocalDate, days: Long): List<DeviceEvent> =
+        eventsByDay(context, from, from.plusDays(days - 1)).values.flatten()
+            .distinctBy { it.eventId to it.beginMs }
+            .sortedBy { it.beginMs }
+
     /** 오늘 하루의 일정 (아침 브리핑용) */
     fun eventsOn(context: Context, day: LocalDate): List<DeviceEvent> =
         eventsByDay(context, day, day)[day].orEmpty()
