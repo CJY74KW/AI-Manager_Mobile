@@ -10,12 +10,12 @@ import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
+import com.smartnoti.assistant.briefing.Briefing
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
 import com.smartnoti.assistant.util.ClickGuard
@@ -23,12 +23,13 @@ import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.Prefs
 import com.smartnoti.assistant.util.TestNotifier
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
-/** 메인 화면: 하단 탭으로 알림함 / 할 일 목록 전환 */
+/** 메인 화면: 하단 탭으로 오늘 / 알림함 / 할 일 전환 */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private var currentTab = R.id.nav_inbox
+    private var currentTab = R.id.nav_today
 
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -39,6 +40,8 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         TestNotifier.ensureChannel(this)
+        Briefing.ensureChannel(this)
+        Briefing.schedule(this) // 매일 아침 브리핑 예약 (설정이 꺼져 있으면 취소)
 
         binding.toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.action_settings) {
@@ -56,7 +59,9 @@ class MainActivity : AppCompatActivity() {
         }
         binding.fab.setOnClickListener {
             if (!ClickGuard.allow()) return@setOnClickListener
-            if (currentTab == R.id.nav_inbox) {
+            if (currentTab == R.id.nav_today) {
+                startActivity(ReviewActivity.newTask(this, LocalDate.now()))
+            } else if (currentTab == R.id.nav_inbox) {
                 if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
                     TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
                 }
@@ -95,32 +100,33 @@ class MainActivity : AppCompatActivity() {
         val fm = supportFragmentManager
         if (savedInstanceState == null) {
             fm.beginTransaction()
+                .add(R.id.fragmentContainer, TodayFragment(), TAG_TODAY)
                 .add(R.id.fragmentContainer, InboxFragment(), TAG_INBOX)
                 .add(R.id.fragmentContainer, TasksFragment(), TAG_TASKS)
                 .commitNow()
         }
-        currentTab = savedInstanceState?.getInt(KEY_TAB, R.id.nav_inbox) ?: R.id.nav_inbox
+        currentTab = savedInstanceState?.getInt(KEY_TAB, R.id.nav_today) ?: R.id.nav_today
         showTab(currentTab)
     }
 
     private fun showTab(tabId: Int, fromNav: Boolean = false) {
         currentTab = tabId
         val fm = supportFragmentManager
-        val inbox: Fragment? = fm.findFragmentByTag(TAG_INBOX)
-        val tasks: Fragment? = fm.findFragmentByTag(TAG_TASKS)
         val tx = fm.beginTransaction()
-        if (tabId == R.id.nav_inbox) {
-            inbox?.let { tx.show(it) }
-            tasks?.let { tx.hide(it) }
-            binding.fab.text = "테스트 알림"
-            binding.fab.setIconResource(R.drawable.ic_send)
-            styleFab(secondary = true) // 시연용 기능은 보조 버튼 모양
-        } else {
-            tasks?.let { tx.show(it) }
-            inbox?.let { tx.hide(it) }
-            binding.fab.text = "할 일 추가"
-            binding.fab.setIconResource(R.drawable.ic_add)
-            styleFab(secondary = false)
+        TABS.forEach { (id, tag) ->
+            fm.findFragmentByTag(tag)?.let { if (id == tabId) tx.show(it) else tx.hide(it) }
+        }
+        when (tabId) {
+            R.id.nav_inbox -> {
+                binding.fab.text = "테스트 알림"
+                binding.fab.setIconResource(R.drawable.ic_send)
+                styleFab(secondary = true) // 시연용 기능은 보조 버튼 모양
+            }
+            else -> {
+                binding.fab.text = "할 일 추가"
+                binding.fab.setIconResource(R.drawable.ic_add)
+                styleFab(secondary = false)
+            }
         }
         tx.commit()
         binding.fab.extend()
@@ -161,7 +167,7 @@ class MainActivity : AppCompatActivity() {
     private fun showIntroOnce() {
         if (Prefs.introShown(this)) return
         Prefs.setIntroShown(this)
-        showMessage("알림함에서 확인하고 저장하면 ‘할 일’ 탭에 쌓여요")
+        showMessage("‘오늘’ 탭에서 오늘 꼭 할 일을 순서대로 확인하세요")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -172,6 +178,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleIntent(intent: Intent?) {
         intent ?: return
         when (intent.getStringExtra(EXTRA_TAB)) {
+            TAB_TODAY -> showTab(R.id.nav_today)
             TAB_TASKS -> showTab(R.id.nav_tasks)
             TAB_INBOX -> showTab(R.id.nav_inbox)
         }
@@ -222,6 +229,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val TAG_TODAY = "today"
         private const val TAG_INBOX = "inbox"
         private const val TAG_TASKS = "tasks"
         private const val KEY_TAB = "tab"
@@ -231,6 +239,14 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_DELETED_TASK_ID = "extra_deleted_task_id"
         const val TAB_TASKS = "tasks"
         const val TAB_INBOX = "inbox"
+        const val TAB_TODAY = "today"
+        private val TABS = listOf(R.id.nav_today to TAG_TODAY, R.id.nav_inbox to TAG_INBOX, R.id.nav_tasks to TAG_TASKS)
+
+        /** 아침 브리핑 알림을 누르면 오늘 탭으로 */
+        fun openToday(context: Context): Intent =
+            Intent(context, MainActivity::class.java)
+                .putExtra(EXTRA_TAB, TAB_TODAY)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
         /** 저장 후 할 일 탭으로 돌아가는 Intent */
         fun openTasks(context: Context, message: String): Intent =

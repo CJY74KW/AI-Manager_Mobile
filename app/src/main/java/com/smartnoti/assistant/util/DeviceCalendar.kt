@@ -1,11 +1,14 @@
 package com.smartnoti.assistant.util
 
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import java.time.Instant
 import java.time.LocalDate
@@ -21,7 +24,8 @@ data class DeviceEvent(
     val endMs: Long,
     val allDay: Boolean,
     val calendarName: String,
-    val color: Int
+    val color: Int,
+    val location: String = ""
 )
 
 /**
@@ -54,7 +58,8 @@ object DeviceCalendar {
         }.build()
         val projection = arrayOf(
             Instances.EVENT_ID, Instances.TITLE, Instances.BEGIN, Instances.END,
-            Instances.ALL_DAY, Instances.CALENDAR_DISPLAY_NAME, Instances.DISPLAY_COLOR
+            Instances.ALL_DAY, Instances.CALENDAR_DISPLAY_NAME, Instances.DISPLAY_COLOR,
+            Instances.EVENT_LOCATION
         )
         val result = sortedMapOf<LocalDate, MutableList<DeviceEvent>>()
         runCatching {
@@ -70,7 +75,8 @@ object DeviceCalendar {
                         endMs = c.getLong(3),
                         allDay = c.getInt(4) == 1,
                         calendarName = c.getString(5).orEmpty(),
-                        color = c.getInt(6) or 0xFF000000.toInt()
+                        color = c.getInt(6) or 0xFF000000.toInt(),
+                        location = c.getString(7).orEmpty().trim()
                     )
                     daysOf(event.beginMs, event.endMs, event.allDay, zone)
                         .filter { it >= from && it <= to }
@@ -80,6 +86,23 @@ object DeviceCalendar {
         }
         return result
     }
+
+    /** 캘린더 앱에서 일정 열기 */
+    fun open(context: Context, eventId: Long, beginMs: Long, endMs: Long) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setData(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId))
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMs)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs)
+        try {
+            context.startActivity(intent)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, "일정을 열 수 있는 캘린더 앱이 없어요", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** 오늘 하루의 일정 (아침 브리핑용) */
+    fun eventsOn(context: Context, day: LocalDate): List<DeviceEvent> =
+        eventsByDay(context, day, day)[day].orEmpty()
 
     /** 일정이 걸쳐 있는 날짜들. 종료 시각은 포함하지 않는다(자정에 끝나면 그날은 제외). */
     fun daysOf(beginMs: Long, endMs: Long, allDay: Boolean, zone: ZoneId): List<LocalDate> {

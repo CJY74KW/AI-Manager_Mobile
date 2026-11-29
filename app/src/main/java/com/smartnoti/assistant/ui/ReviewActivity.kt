@@ -183,6 +183,7 @@ class ReviewActivity : AppCompatActivity() {
                 setDue(t.dueAt, t.hasTime)
                 setStatus(t.status)
                 binding.memoInput.setText(t.memo)
+                binding.locationInput.setText(t.location)
             }
             c != null -> {
                 applyAnalysis(c)
@@ -296,6 +297,7 @@ class ReviewActivity : AppCompatActivity() {
         val dueAt = date?.let { DateText.toEpoch(it, dueTime) }
         val hasTime = date != null && dueTime != null
         val memo = binding.memoInput.text?.toString()?.trim().orEmpty()
+        val location = binding.locationInput.text?.toString()?.trim().orEmpty()
         val now = System.currentTimeMillis()
         val existing = task
         val source = candidate
@@ -312,6 +314,7 @@ class ReviewActivity : AppCompatActivity() {
                     dueAt = dueAt,
                     hasTime = hasTime,
                     memo = memo,
+                    location = location,
                     status = selectedStatus(),
                     updatedAt = now
                 )
@@ -328,7 +331,8 @@ class ReviewActivity : AppCompatActivity() {
                     sourceCandidateId = source?.id,
                     sourceApp = source?.appName,
                     createdAt = now,
-                    updatedAt = now
+                    updatedAt = now,
+                    location = location
                 )
                 val id = repo.tasks.insert(newTask)
                 saved = newTask.copy(id = id)

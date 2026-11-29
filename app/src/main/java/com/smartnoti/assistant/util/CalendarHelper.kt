@@ -19,6 +19,7 @@ object CalendarHelper {
         val intent = Intent(Intent.ACTION_INSERT)
             .setData(CalendarContract.Events.CONTENT_URI)
             .putExtra(CalendarContract.Events.TITLE, task.title)
+            .putExtra(CalendarContract.Events.EVENT_LOCATION, task.location)
             .putExtra(
                 CalendarContract.Events.DESCRIPTION,
                 buildString {

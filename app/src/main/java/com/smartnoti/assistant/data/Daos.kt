@@ -58,6 +58,10 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id")
     suspend fun getById(id: Long): TaskItem?
 
+    /** 아침 브리핑(백그라운드)용 한 번 조회 */
+    @Query("SELECT * FROM tasks")
+    suspend fun getAll(): List<TaskItem>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(task: TaskItem): Long
 
