@@ -4,18 +4,15 @@ import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Category
-import com.smartnoti.assistant.data.NotificationCandidate
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
@@ -29,17 +26,15 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /**
- * 등록 검토 / 할 일 편집 화면.
- *  - 알림 후보 ID 를 받으면: 추출한 제목·분류·기한을 보여 주고 사용자가 확인·수정 후 저장
- *  - 할 일 ID 를 받으면: 저장된 할 일 편집 (원본 알림이 갱신됐으면 안내 + '분석값 적용')
- *  - 아무 ID 도 없으면: 새 할 일 직접 추가
+ * 할 일 추가 / 편집 화면.
+ *  - 할 일 ID 를 받으면: 저장된 할 일 편집
+ *  - 없으면: 새 할 일 추가 (달력·오늘 탭에서 열면 그 날짜를 기한으로 미리 채움)
  */
 class ReviewActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityReviewBinding
     private lateinit var repo: Repository
 
-    private var candidate: NotificationCandidate? = null
     private var task: TaskItem? = null
     private var dueDate: LocalDate? = null
     private var dueTime: LocalTime? = null
@@ -66,12 +61,6 @@ class ReviewActivity : AppCompatActivity() {
         }
         binding.saveButton.setOnClickListener { save(openCalendar = false) }
         binding.calendarButton.setOnClickListener { save(openCalendar = true) }
-        binding.applyButton.setOnClickListener {
-            candidate?.let {
-                applyAnalysis(it)
-                Toast.makeText(this, "갱신된 알림의 분석값을 적용했어요. 저장해야 반영돼요.", Toast.LENGTH_SHORT).show()
-            }
-        }
         binding.titleInput.doAfterTextChanged { binding.titleLayout.error = null }
         binding.quickToday.setOnClickListener { pickQuick(LocalDate.now()) }
         binding.quickTomorrow.setOnClickListener { pickQuick(LocalDate.now().plusDays(1)) }
@@ -82,7 +71,6 @@ class ReviewActivity : AppCompatActivity() {
             showMemo()
             binding.memoInput.requestFocus()
         }
-        binding.sourceCard.setOnClickListener { toggleSource() }
         savedInstanceState?.let {
             if (it.getBoolean(KEY_MEMO)) showMemo()
         }
@@ -92,23 +80,16 @@ class ReviewActivity : AppCompatActivity() {
             dueTime = state.getString(KEY_TIME)?.let { LocalTime.parse(it) }
         }
 
-        val candidateId = intent.getLongExtra(EXTRA_CANDIDATE_ID, -1L)
         val taskId = intent.getLongExtra(EXTRA_TASK_ID, -1L)
 
         lifecycleScope.launch {
-            if (candidateId > 0) {
-                candidate = repo.candidates.getById(candidateId)
-                val linked = candidate?.taskId
-                if (candidate?.registered == true && linked != null) task = repo.tasks.getById(linked)
-            }
             if (taskId > 0) {
                 task = repo.tasks.getById(taskId)
-                task?.sourceCandidateId?.let { candidate = repo.candidates.getById(it) }
-            }
-            if (candidateId > 0 && candidate == null && task == null) {
-                Toast.makeText(this@ReviewActivity, "알림을 찾을 수 없어요", Toast.LENGTH_SHORT).show()
-                finish()
-                return@launch
+                if (task == null) {
+                    Toast.makeText(this@ReviewActivity, "할 일을 찾을 수 없어요", Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@launch
+                }
             }
             bindHeader()
             if (savedInstanceState == null) populateForm()
@@ -121,7 +102,6 @@ class ReviewActivity : AppCompatActivity() {
 
     private fun bindHeader() {
         val t = task
-        val c = candidate
         // 진행 상태는 이미 저장한 할 일을 편집할 때만 묻는다 (새 할 일은 항상 '시작 전')
         val statusVisibility = if (t != null) View.VISIBLE else View.GONE
         binding.statusLabel.visibility = statusVisibility
@@ -129,38 +109,6 @@ class ReviewActivity : AppCompatActivity() {
         binding.toolbar.title = "할 일"
         binding.saveButton.text = if (t != null) "변경 저장" else "할 일로 저장"
         if (t != null) binding.toolbar.inflateMenu(R.menu.menu_review)
-
-        if (c == null) {
-            binding.sourceCard.visibility = View.GONE
-            return
-        }
-        binding.sourceCard.visibility = View.VISIBLE
-        binding.sourceApp.text = c.appName
-        binding.sourceTime.text = DateText.received(c.receivedAt) +
-            if (c.updateCount > 0) " · 갱신 ${c.updateCount}회" else ""
-        binding.sourceTitle.text = c.title
-        binding.sourceTitle.visibility = if (c.title.isBlank()) View.GONE else View.VISIBLE
-        binding.sourceBody.text = c.text
-
-        // 새로 등록할 때만 '자동 입력' 안내 (편집 중에는 사용자가 확정한 값)
-        binding.autoBadge.visibility = if (t == null) View.VISIBLE else View.GONE
-
-        val updatedAfterRegister = t != null && c.updatedAfterRegister
-        binding.updateBox.visibility = if (updatedAfterRegister) View.VISIBLE else View.GONE
-        if (t != null && updatedAfterRegister) {
-            val before = DateText.due(t.dueAt, t.hasTime)
-            val after = DateText.due(c.dueAt, c.hasTime)
-            binding.updateNotice.text =
-                if (before != after) "알림이 바뀌었어요\n기한 $before → $after"
-                else "알림 내용이 바뀌었어요\n새 제목: ${c.extractedTitle}"
-        }
-    }
-
-    private fun toggleSource() {
-        val expanded = binding.sourceBody.maxLines > 1
-        val lines = if (expanded) 1 else Int.MAX_VALUE
-        binding.sourceTitle.maxLines = lines
-        binding.sourceBody.maxLines = lines
     }
 
     private fun showMemo() {
@@ -175,34 +123,19 @@ class ReviewActivity : AppCompatActivity() {
 
     private fun populateForm() {
         val t = task
-        val c = candidate
-        when {
-            t != null -> {
-                binding.titleInput.setText(t.title)
-                setCategory(t.category)
-                setDue(t.dueAt, t.hasTime)
-                setStatus(t.status)
-                binding.memoInput.setText(t.memo)
-                binding.locationInput.setText(t.location)
-            }
-            c != null -> {
-                applyAnalysis(c)
-                setStatus(TaskStatus.TODO)
-            }
-            else -> {
-                setCategory(Category.GENERAL)
-                setStatus(TaskStatus.TODO)
-                dueDate = intent.getStringExtra(EXTRA_NEW_DATE)?.let { LocalDate.parse(it) }
-                binding.titleInput.requestFocus()
-            }
+        if (t != null) {
+            binding.titleInput.setText(t.title)
+            setCategory(t.category)
+            setDue(t.dueAt, t.hasTime)
+            setStatus(t.status)
+            binding.memoInput.setText(t.memo)
+            binding.locationInput.setText(t.location)
+        } else {
+            setCategory(Category.GENERAL)
+            setStatus(TaskStatus.TODO)
+            dueDate = intent.getStringExtra(EXTRA_NEW_DATE)?.let { LocalDate.parse(it) }
+            binding.titleInput.requestFocus()
         }
-    }
-
-    private fun applyAnalysis(c: NotificationCandidate) {
-        binding.titleInput.setText(c.extractedTitle)
-        setCategory(c.category)
-        setDue(c.dueAt, c.hasTime)
-        updateDueViews()
     }
 
     private fun setDue(dueAt: Long?, hasTime: Boolean) {
@@ -221,15 +154,6 @@ class ReviewActivity : AppCompatActivity() {
         binding.dateButton.text = date?.let { DateText.formatDate(it) } ?: "날짜 선택"
         binding.timeButton.text = dueTime?.let { DateText.formatTime(it) } ?: "시간 (선택)"
         binding.clearDueButton.visibility = if (date != null) View.VISIBLE else View.INVISIBLE
-        // 알림에서 기한을 찾지 못해 등록 검토 중이고 아직 날짜가 비어 있으면 안내.
-        // (화면 회전으로 다시 만들어질 때도 현재 상태로 다시 계산)
-        val c = candidate
-        val showHint = date == null && task == null && c != null && c.dueAt == null
-        binding.dueHint.visibility = if (showHint) View.VISIBLE else View.GONE
-        // 안내와 함께 날짜 칸 자체를 강조
-        binding.dateButton.strokeColor = ColorStateList.valueOf(
-            ContextCompat.getColor(this, if (showHint) R.color.warn_fg else R.color.md_outline)
-        )
     }
 
     private fun pickDate() {
@@ -300,7 +224,6 @@ class ReviewActivity : AppCompatActivity() {
         val location = binding.locationInput.text?.toString()?.trim().orEmpty()
         val now = System.currentTimeMillis()
         val existing = task
-        val source = candidate
 
         binding.saveButton.isEnabled = false
         binding.calendarButton.isEnabled = false
@@ -319,7 +242,6 @@ class ReviewActivity : AppCompatActivity() {
                     updatedAt = now
                 )
                 repo.tasks.update(saved)
-                if (source?.updatedAfterRegister == true) repo.candidates.clearUpdatedFlag(source.id)
             } else {
                 val newTask = TaskItem(
                     title = title,
@@ -328,15 +250,12 @@ class ReviewActivity : AppCompatActivity() {
                     hasTime = hasTime,
                     memo = memo,
                     status = selectedStatus(),
-                    sourceCandidateId = source?.id,
-                    sourceApp = source?.appName,
                     createdAt = now,
                     updatedAt = now,
                     location = location
                 )
                 val id = repo.tasks.insert(newTask)
                 saved = newTask.copy(id = id)
-                source?.let { repo.candidates.markRegistered(it.id, id) }
             }
 
             val message = if (existing != null) "변경 내용을 저장했어요" else "할 일로 저장했어요"
@@ -370,14 +289,10 @@ class ReviewActivity : AppCompatActivity() {
     }
 
     companion object {
-        const val EXTRA_CANDIDATE_ID = "candidate_id"
         const val EXTRA_TASK_ID = "task_id"
         private const val KEY_DATE = "due_date"
         private const val KEY_TIME = "due_time"
         private const val KEY_MEMO = "memo_open"
-
-        fun forCandidate(context: Context, candidateId: Long): Intent =
-            Intent(context, ReviewActivity::class.java).putExtra(EXTRA_CANDIDATE_ID, candidateId)
 
         fun forTask(context: Context, taskId: Long): Intent =
             Intent(context, ReviewActivity::class.java).putExtra(EXTRA_TASK_ID, taskId)

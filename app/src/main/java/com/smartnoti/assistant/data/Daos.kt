@@ -9,40 +9,6 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface CandidateDao {
-    @Query("SELECT * FROM candidates ORDER BY receivedAt DESC")
-    fun observeAll(): Flow<List<NotificationCandidate>>
-
-    /** 아직 처리하지 않은, 할 일이 될 만한 알림 수 (일반 공지는 제외) */
-    @Query("SELECT COUNT(*) FROM candidates WHERE registered = 0 AND category != 'GENERAL'")
-    fun observeNewCount(): Flow<Int>
-
-    @Query("SELECT * FROM candidates WHERE id = :id")
-    suspend fun getById(id: Long): NotificationCandidate?
-
-    @Query("SELECT * FROM candidates WHERE notiKey = :key LIMIT 1")
-    suspend fun getByKey(key: String): NotificationCandidate?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(candidate: NotificationCandidate): Long
-
-    @Update
-    suspend fun update(candidate: NotificationCandidate)
-
-    @Delete
-    suspend fun delete(candidate: NotificationCandidate)
-
-    @Query("UPDATE candidates SET registered = 1, taskId = :taskId, updatedAfterRegister = 0 WHERE id = :id")
-    suspend fun markRegistered(id: Long, taskId: Long)
-
-    @Query("UPDATE candidates SET updatedAfterRegister = 0 WHERE id = :id")
-    suspend fun clearUpdatedFlag(id: Long)
-
-    @Query("UPDATE candidates SET registered = 0, taskId = NULL, updatedAfterRegister = 0 WHERE taskId = :taskId")
-    suspend fun unlinkTask(taskId: Long)
-}
-
-@Dao
 interface TaskDao {
     /** 기한순 정렬 (기한 없는 항목은 맨 뒤) */
     @Query("SELECT * FROM tasks ORDER BY CASE WHEN dueAt IS NULL THEN 1 ELSE 0 END, dueAt ASC, id DESC")

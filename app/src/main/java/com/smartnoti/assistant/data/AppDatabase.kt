@@ -9,10 +9,9 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** 기기 내부 SQLite 데이터베이스 (Room) */
-@Database(entities = [NotificationCandidate::class, TaskItem::class], version = 2, exportSchema = false)
+@Database(entities = [TaskItem::class], version = 3, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun candidateDao(): CandidateDao
     abstract fun taskDao(): TaskDao
 
     companion object {
@@ -20,6 +19,28 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE tasks ADD COLUMN location TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /**
+         * v3: 알림 수집 기능 제거. 알림 후보 테이블과 할 일의 출처(알림) 칸을 지운다.
+         * SQLite 는 칸을 바로 지울 수 없어 새 표를 만들어 옮긴 뒤 이름을 바꾼다. 저장한 할 일은 그대로 남는다.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `candidates`")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `tasks_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`title` TEXT NOT NULL, `category` TEXT NOT NULL, `dueAt` INTEGER, `hasTime` INTEGER NOT NULL, " +
+                        "`memo` TEXT NOT NULL, `status` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, " +
+                        "`updatedAt` INTEGER NOT NULL, `location` TEXT NOT NULL DEFAULT '')"
+                )
+                db.execSQL(
+                    "INSERT INTO `tasks_new` (id, title, category, dueAt, hasTime, memo, status, createdAt, updatedAt, location) " +
+                        "SELECT id, title, category, dueAt, hasTime, memo, status, createdAt, updatedAt, location FROM `tasks`"
+                )
+                db.execSQL("DROP TABLE `tasks`")
+                db.execSQL("ALTER TABLE `tasks_new` RENAME TO `tasks`")
             }
         }
 
@@ -32,7 +53,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "smart_noti.db"
-                ).addMigrations(MIGRATION_1_2).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
             }
     }
 }

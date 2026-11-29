@@ -56,13 +56,6 @@
                 android:textAppearance="@style/TextAppearance.SmartNoti.Meta"
                 app:drawableStartCompat="@drawable/ic_schedule"
                 app:drawableTint="@color/text_muted" />
-
-            <TextView
-                android:id="@+id/sourceText"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textAppearance="@style/TextAppearance.SmartNoti.Meta" />
         </LinearLayout>
 
         <LinearLayout

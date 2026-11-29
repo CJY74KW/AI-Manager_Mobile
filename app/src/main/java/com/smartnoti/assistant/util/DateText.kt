@@ -44,11 +44,4 @@ object DateText {
         days > 0 -> "D-$days"
         else -> "D+${-days}"
     }
-
-    /** 알림을 받은 시각: 오늘이면 "14:05", 아니면 "11월 28일 (토) 14:05" */
-    fun received(ms: Long): String {
-        val at = toDateTime(ms)
-        val time = at.toLocalTime().format(TIME)
-        return if (at.toLocalDate() == LocalDate.now()) time else "${formatDate(at.toLocalDate())} $time"
-    }
 }
