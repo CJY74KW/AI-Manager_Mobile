@@ -146,8 +146,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applySubtitle() {
-        binding.toolbar.subtitle =
-            if (resources.getBoolean(R.bool.show_subtitle)) summaries[currentTab]?.ifBlank { null } else null
+        binding.toolbar.subtitle = summaries[currentTab]?.ifBlank { null }
     }
 
     /** 목록을 아래로 넘기면 버튼을 아이콘만 남겨 카드를 덜 가린다 */

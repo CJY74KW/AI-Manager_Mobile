@@ -110,7 +110,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             }
         )
         binding.recycler.layoutManager =
-            columnsLayoutManager(requireContext(), adapter) { adapter.currentList[it] is TaskRow.Header }
+            LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
         binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {

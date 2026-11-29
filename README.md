@@ -54,7 +54,7 @@ app/src/main/java/com/smartnoti/assistant/
 ├─ data/                              Room(SQLite): candidates(알림 후보) / tasks(할 일) 분리 저장
 ├─ briefing/                         오늘 계획 순서(DailyPlanner) · 아침 브리핑 알람·알림(Briefing)
 ├─ ui/TodayFragment.kt                오늘 탭: 순번 매긴 오늘 계획
-├─ ui/MainActivity.kt                 오늘·알림함·할 일 탭 (Fragment), 하단 내비게이션(가로 화면은 왼쪽 레일)
+├─ ui/MainActivity.kt                 오늘·알림함·할 일 탭 (Fragment), 하단 내비게이션
 ├─ ui/ReviewActivity.kt               등록 검토·편집 (명시적 Intent + ID 전달, 날짜/시간 선택기)
 ├─ ui/SettingsActivity.kt             권한 상태, 수집 대상 앱 선택, 테스트 알림
 └─ util/CalendarHelper.kt             Intent.ACTION_INSERT + CalendarContract

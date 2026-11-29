@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Category
@@ -56,7 +57,7 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             onIgnore = { deleteWithUndo(it) }
         )
         binding.recycler.layoutManager =
-            columnsLayoutManager(requireContext(), adapter) { adapter.currentList[it] is InboxRow.Header }
+            LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
         binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
