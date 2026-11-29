@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.SmartNoti" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="Theme.SmartNoti" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/md_primary</item>
         <item name="colorOnPrimary">@color/md_on_primary</item>
         <item name="colorPrimaryContainer">@color/md_primary_container</item>
@@ -14,14 +14,10 @@
         <item name="colorSurface">@color/md_surface</item>
         <item name="android:statusBarColor">@color/md_background</item>
         <item name="android:navigationBarColor">@color/md_card</item>
-        <item name="android:windowLightStatusBar">@bool/light_bars</item>
-        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
         <item name="materialCardViewStyle">@style/Widget.SmartNoti.Card</item>
-        <!-- 모든 TextView 에 한국어 어절 단위 줄바꿈 (values-v33/styles.xml) -->
-        <item name="android:textViewStyle">@style/Widget.SmartNoti.TextView</item>
     </style>
-
-    <style name="Widget.SmartNoti.TextView" parent="android:Widget.TextView" />
 
     <style name="Widget.SmartNoti.Card" parent="Widget.Material3.CardView.Outlined">
         <item name="cardBackgroundColor">@color/md_card</item>
