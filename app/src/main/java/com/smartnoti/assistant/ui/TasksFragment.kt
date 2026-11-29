@@ -86,9 +86,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         get() = if (_root?.calendarRecycler?.visibility == View.VISIBLE) selectedDate else null
 
     private lateinit var adapter: TaskAdapter
-    private lateinit var chips: FilterChips<TaskStatus>
     private var all: List<TaskItem> = emptyList()
-    private var filter: TaskStatus? = null
     private var newestCreated = -1L
     private lateinit var repo: Repository
 
@@ -107,14 +105,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         binding.recycler.layoutManager =
             LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
-
-        chips = FilterChips(
-            binding.chipGroup,
-            listOf(null to "전체") + TaskStatus.entries.map { it to it.label }
-        ) { selected ->
-            filter = selected
-            render()
-        }
 
         setupCalendar(root, savedInstanceState)
 
@@ -334,22 +324,15 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private fun render() {
         val b = _binding ?: return
         renderCalendar()
-        // 기한순. '전체'에서는 캘린더 일정도 시간순으로 함께 (상태로 거를 때는 내 할 일만)
-        val shown = all.filter { filter == null || it.status == filter }
-        val rows = if (filter == null) TaskListRows.merge(shown, upcoming) else shown.map { TaskRow.Card(it) }
+        // 할 일(기한순)과 앞으로 2주의 캘린더 일정을 시간순으로 함께
+        val rows = TaskListRows.merge(all, upcoming)
         adapter.submitList(rows)
-        chips.updateCounts { key -> all.count { key == null || it.status == key } }
 
         val empty = rows.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
-            if (all.isEmpty()) {
-                b.emptyTitle.text = "저장한 할 일이 없어요"
-                b.emptyBody.text = "‘할 일 추가’로 직접 만들어 보세요."
-            } else {
-                b.emptyTitle.text = "‘${filter?.label}’ 상태인 할 일이 없어요"
-                b.emptyBody.text = "다른 상태를 선택해 보세요."
-            }
+            b.emptyTitle.text = "저장한 할 일이 없어요"
+            b.emptyBody.text = "‘할 일 추가’로 직접 만들어 보세요."
         }
     }
 
