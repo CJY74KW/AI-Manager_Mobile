@@ -129,29 +129,10 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tx.commit()
-        binding.fab.extend()
-        applySubtitle()
         // 하단 탭 리스너에서 호출된 경우 다시 선택하면 리스너가 재귀 호출되므로 건너뜀
         if (!fromNav && binding.bottomNav.selectedItemId != tabId) {
             binding.bottomNav.menu.findItem(tabId)?.isChecked = true
         }
-    }
-
-    private val summaries = mutableMapOf<Int, String>()
-
-    /** 각 목록이 자기 요약("검토할 알림 3개")을 알려 주면 현재 탭의 것을 상단 바 부제로 보여 준다 */
-    fun setSummary(tabId: Int, text: String) {
-        summaries[tabId] = text
-        if (tabId == currentTab) applySubtitle()
-    }
-
-    private fun applySubtitle() {
-        binding.toolbar.subtitle = summaries[currentTab]?.ifBlank { null }
-    }
-
-    /** 목록을 아래로 넘기면 버튼을 아이콘만 남겨 카드를 덜 가린다 */
-    fun onListScrolled(dy: Int) {
-        if (dy > 8) binding.fab.shrink() else if (dy < -8) binding.fab.extend()
     }
 
     private fun styleFab(secondary: Boolean) {

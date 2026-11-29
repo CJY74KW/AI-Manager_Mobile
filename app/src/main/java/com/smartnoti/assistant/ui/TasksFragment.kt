@@ -18,7 +18,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Repository
@@ -105,11 +104,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         binding.recycler.layoutManager =
             LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
-        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
-            }
-        })
 
         chips = FilterChips(
             binding.chipGroup,
@@ -127,11 +121,8 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
                     all = list
                     if (newestCreated >= 0) {
                         val fresh = list.filter { it.createdAt > newestCreated }.map { it.id }
-                        if (fresh.isNotEmpty()) {
-                            adapter.highlight(fresh, binding.recycler)
-                            // 새로 저장한 할 일의 날짜를 달력에서 바로 보여 준다
-                            list.firstOrNull { it.id in fresh }?.dueAt?.let { select(dayOf(it)) }
-                        }
+                        // 새로 저장한 할 일의 날짜를 달력에서 바로 보여 준다
+                        list.firstOrNull { it.id in fresh }?.dueAt?.let { select(dayOf(it)) }
                     }
                     newestCreated = maxOf(newestCreated, list.maxOfOrNull { it.createdAt } ?: 0L)
                     render()
@@ -163,11 +154,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             }
         }
         root.calendarRecycler.itemAnimator = null
-        root.calendarRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
-            }
-        })
 
         header.prevMonth.setOnClickListener { moveMonth(-1) }
         header.nextMonth.setOnClickListener { moveMonth(1) }
@@ -348,11 +334,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         val shown = all.filter { filter == null || it.status == filter }
         adapter.submitList(shown.map { TaskRow.Card(it) })
         chips.updateCounts { key -> all.count { key == null || it.status == key } }
-
-        val active = all.count { it.status != TaskStatus.DONE }
-        (activity as? MainActivity)?.setSummary(
-            R.id.nav_tasks, if (all.isEmpty()) "" else "남은 할 일 ${active}개 · 완료 ${all.size - active}개"
-        )
 
         val empty = shown.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE

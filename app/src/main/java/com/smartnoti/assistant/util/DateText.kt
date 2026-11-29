@@ -45,14 +45,10 @@ object DateText {
         else -> "D+${-days}"
     }
 
-    fun relative(ms: Long): String {
-        val diff = System.currentTimeMillis() - ms
-        val minutes = diff / 60_000
-        return when {
-            minutes < 1 -> "방금"
-            minutes < 60 -> "${minutes}분 전"
-            minutes < 60 * 24 -> "${minutes / 60}시간 전"
-            else -> formatDate(toDateTime(ms).toLocalDate())
-        }
+    /** 알림을 받은 시각: 오늘이면 "14:05", 아니면 "11월 28일 (토) 14:05" */
+    fun received(ms: Long): String {
+        val at = toDateTime(ms)
+        val time = at.toLocalTime().format(TIME)
+        return if (at.toLocalDate() == LocalDate.now()) time else "${formatDate(at.toLocalDate())} $time"
     }
 }
