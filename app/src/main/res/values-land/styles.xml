@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 가로 화면: 검토 화면 하단 버튼을 한 줄에 -->
-    <integer name="action_orientation">0</integer>
-    <dimen name="action_width">0dp</dimen>
-    <integer name="action_weight">1</integer>
-</resources>

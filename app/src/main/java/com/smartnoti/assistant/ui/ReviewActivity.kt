@@ -136,7 +136,7 @@ class ReviewActivity : AppCompatActivity() {
         }
         binding.sourceCard.visibility = View.VISIBLE
         binding.sourceApp.text = c.appName
-        binding.sourceTime.text = DateText.relative(c.receivedAt) +
+        binding.sourceTime.text = DateText.received(c.receivedAt) +
             if (c.updateCount > 0) " · 갱신 ${c.updateCount}회" else ""
         binding.sourceTitle.text = c.title
         binding.sourceTitle.visibility = if (c.title.isBlank()) View.GONE else View.VISIBLE
@@ -355,7 +355,7 @@ class ReviewActivity : AppCompatActivity() {
             .setPositiveButton("삭제") { _, _ ->
                 lifecycleScope.launch {
                     repo.deleteTask(t)
-                    startActivity(MainActivity.openTasksAfterDelete(this@ReviewActivity, t.id))
+                    startActivity(MainActivity.openTasks(this@ReviewActivity, "할 일을 삭제했어요"))
                     finish()
                 }
             }

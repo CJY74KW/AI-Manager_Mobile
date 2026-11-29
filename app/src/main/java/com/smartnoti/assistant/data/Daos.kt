@@ -32,15 +32,8 @@ interface CandidateDao {
     @Delete
     suspend fun delete(candidate: NotificationCandidate)
 
-    @Query("DELETE FROM candidates")
-    suspend fun deleteAll()
-
     @Query("UPDATE candidates SET registered = 1, taskId = :taskId, updatedAfterRegister = 0 WHERE id = :id")
     suspend fun markRegistered(id: Long, taskId: Long)
-
-    /** 삭제 되돌리기: 할 일과 다시 연결하면서 '등록 후 변경됨' 상태를 복원 */
-    @Query("UPDATE candidates SET registered = 1, taskId = :taskId, updatedAfterRegister = :updated WHERE id = :id")
-    suspend fun relink(id: Long, taskId: Long, updated: Boolean)
 
     @Query("UPDATE candidates SET updatedAfterRegister = 0 WHERE id = :id")
     suspend fun clearUpdatedFlag(id: Long)

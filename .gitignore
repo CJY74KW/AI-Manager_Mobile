@@ -12,3 +12,6 @@
 
 # QA harness (local only)
 /qa-harness/
+
+# 개인 편집기 설정
+/.vscode/

@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.Category
@@ -16,7 +17,6 @@ import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.FragmentListBinding
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.DateText
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -30,7 +30,6 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
     private lateinit var chips: FilterChips<Category>
     private var all: List<NotificationCandidate> = emptyList()
     private var filter: Category? = null
-    private var newestSeen = -1L
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         _binding = FragmentListBinding.bind(view)
@@ -56,13 +55,8 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             onIgnore = { deleteWithUndo(it) }
         )
         binding.recycler.layoutManager =
-            columnsLayoutManager(requireContext(), adapter) { adapter.currentList[it] is InboxRow.Header }
+            LinearLayoutManager(requireContext())
         binding.recycler.adapter = adapter
-        binding.recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
-            }
-        })
 
         chips = FilterChips(
             binding.chipGroup,
@@ -88,23 +82,7 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 repo.candidates.observeAll().collect { list ->
                     all = list
-                    // 처음 불러올 때는 기준만 잡고, 이후 새로 도착한 알림을 강조
-                    if (newestSeen >= 0) {
-                        val fresh = list.filter { it.receivedAt > newestSeen }.map { it.id }
-                        if (fresh.isNotEmpty()) adapter.highlight(fresh, binding.recycler)
-                    }
-                    newestSeen = maxOf(newestSeen, list.maxOfOrNull { it.receivedAt } ?: 0L)
                     render()
-                }
-            }
-        }
-
-        // 화면이 보이는 동안 '방금'/'N분 전' 표시를 주기적으로 갱신 (DB 변경이 없어도 시간은 흐름)
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    adapter.refreshRelativeTimes()
-                    delay(TIME_REFRESH_MS)
                 }
             }
         }
@@ -154,11 +132,6 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
         (b.chipGroup.parent as View).visibility = if (all.isEmpty()) View.GONE else View.VISIBLE
         chips.updateCounts { key -> all.count { key == null || it.category == key } }
 
-        val pending = all.count { !it.registered }
-        (activity as? MainActivity)?.setSummary(
-            R.id.nav_inbox, if (all.isEmpty()) "" else "검토할 알림 ${pending}개 · 전체 ${all.size}개"
-        )
-
         val empty = shown.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
@@ -175,9 +148,5 @@ class InboxFragment : Fragment(R.layout.fragment_list) {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-    }
-
-    companion object {
-        private const val TIME_REFRESH_MS = 30_000L
     }
 }

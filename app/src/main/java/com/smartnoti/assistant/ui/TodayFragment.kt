@@ -101,11 +101,6 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         _header = header
         adapter = PlanAdapter(onClick = ::open, onDone = ::complete)
         b.todayRecycler.adapter = ConcatAdapter(SingleViewAdapter(header.root), adapter)
-        b.todayRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-                if (!isHidden) (activity as? MainActivity)?.onListScrolled(dy)
-            }
-        })
         header.briefingButton.setOnClickListener { showBriefingOptions() }
         header.sendNowButton.setOnClickListener { sendBriefingNow() }
 
@@ -210,11 +205,6 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
             items.forEach { rows += PlanRow.Item(it) }
         }
         adapter.submitList(rows)
-
-        (activity as? MainActivity)?.setSummary(
-            R.id.nav_today,
-            if (ranked.isEmpty()) "" else "꼭 할 일 ${ranked.size}개 · 완료 ${plan.doneToday}개"
-        )
     }
 
     /** 아침 브리핑 시간 바꾸기 / 켜고 끄기 */

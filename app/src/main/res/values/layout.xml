@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <integer name="list_columns">1</integer>
-    <bool name="show_subtitle">true</bool>
-    <dimen name="form_side_padding">16dp</dimen>
-    <integer name="action_orientation">1</integer><!-- 1 = vertical -->
-    <dimen name="action_width">-1px</dimen><!-- match_parent -->
-    <integer name="action_weight">0</integer>
-</resources>

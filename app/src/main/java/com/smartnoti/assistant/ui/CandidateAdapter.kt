@@ -33,17 +33,6 @@ class CandidateAdapter(
 
     private val iconCache = mutableMapOf<String, Drawable?>()
 
-    /** 방금 도착(갱신)한 카드: 잠깐 테두리를 강조해 어디에 들어왔는지 보여 준다 */
-    private val highlighted = mutableSetOf<Long>()
-
-    fun highlight(ids: Collection<Long>, recycler: RecyclerView) {
-        highlighted += ids
-        recycler.postDelayed({
-            highlighted -= ids.toSet()
-            currentList.forEachIndexed { i, row -> if (row is InboxRow.Card && row.item.id in ids) notifyItemChanged(i) }
-        }, HIGHLIGHT_MS)
-    }
-
     override fun getItemViewType(position: Int) = if (getItem(position) is InboxRow.Header) TYPE_HEADER else TYPE_CARD
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -62,27 +51,9 @@ class CandidateAdapter(
         }
     }
 
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-        val row = getItem(position)
-        if (holder is VH && row is InboxRow.Card && payloads.isNotEmpty() && payloads.all { it == PAYLOAD_TIME }) {
-            holder.bindTime(row.item) // 시간 표시만 갱신 (카드 전체를 다시 그리지 않음)
-        } else {
-            onBindViewHolder(holder, position)
-        }
-    }
-
     class HeaderVH(val b: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(b.root)
 
-    /** '방금', 'N분 전' 같은 상대 시간 표시를 현재 시각 기준으로 다시 계산 */
-    fun refreshRelativeTimes() {
-        if (itemCount > 0) notifyItemRangeChanged(0, itemCount, PAYLOAD_TIME)
-    }
-
     inner class VH(private val b: ItemCandidateBinding) : RecyclerView.ViewHolder(b.root) {
-        fun bindTime(item: NotificationCandidate) {
-            b.timeText.text = DateText.relative(item.receivedAt)
-        }
-
         fun bind(item: NotificationCandidate) {
             val ctx = b.root.context
             b.appIcon.setImageDrawable(iconCache.getOrPut(item.packageName) {
@@ -93,7 +64,7 @@ class CandidateAdapter(
                 }
             })
             b.appName.text = item.appName
-            bindTime(item)
+            b.timeText.text = DateText.received(item.receivedAt)
 
             b.categoryPill.text = item.category.label
             UiColors.applyPill(b.categoryPill, UiColors.category(ctx, item.category))
@@ -131,19 +102,14 @@ class CandidateAdapter(
             b.quickActions.visibility = if (confident) View.VISIBLE else View.GONE
             b.registerButton.setOnClickListener { onRegister(item) }
             b.ignoreButton.setOnClickListener { onIgnore(item) }
-            val strong = item.id in highlighted
-            b.root.strokeWidth = ((if (strong) 2 else 1) * ctx.resources.displayMetrics.density).toInt()
-            b.root.strokeColor = UiColors.color(ctx, if (strong) R.color.md_primary else R.color.md_outline_soft)
             b.root.setOnClickListener { onClick(item) }
             b.root.setOnLongClickListener { onLongClick(it, item); true }
         }
     }
 
     companion object {
-        private const val PAYLOAD_TIME = "time"
         private const val TYPE_HEADER = 0
         private const val TYPE_CARD = 1
-        private const val HIGHLIGHT_MS = 2500L
 
         private val DIFF = object : DiffUtil.ItemCallback<InboxRow>() {
             override fun areItemsTheSame(a: InboxRow, b: InboxRow) =

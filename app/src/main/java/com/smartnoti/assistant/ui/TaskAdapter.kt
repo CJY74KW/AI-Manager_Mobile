@@ -1,12 +1,10 @@
 package com.smartnoti.assistant.ui
 
-import android.animation.ValueAnimator
 import android.content.res.ColorStateList
 import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -18,9 +16,9 @@ import com.smartnoti.assistant.databinding.ItemTaskBinding
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.UiColors
 
-/** 할 일 목록의 한 줄: 기한 묶음 머리글 또는 할 일 카드 */
+/** 할 일 목록의 한 줄: 머리글(달력의 날짜 등) 또는 할 일 카드 */
 sealed interface TaskRow {
-    data class Header(val label: String, val collapsible: Boolean = false, val expanded: Boolean = true) : TaskRow
+    data class Header(val label: String) : TaskRow
     data class Card(val item: TaskItem) : TaskRow
 }
 
@@ -28,20 +26,8 @@ sealed interface TaskRow {
 class TaskAdapter(
     private val onClick: (TaskItem) -> Unit,
     private val onStatusClick: (View, TaskItem) -> Unit,
-    private val onMoreClick: (View, TaskItem) -> Unit,
-    private val onToggleDone: () -> Unit = {}
+    private val onMoreClick: (View, TaskItem) -> Unit
 ) : ListAdapter<TaskRow, RecyclerView.ViewHolder>(DIFF) {
-
-    private val highlighted = mutableSetOf<Long>()
-
-    /** 새로 저장된 카드의 테두리를 잠깐 강조해 어디에 생겼는지 보여 준다 */
-    fun highlight(ids: Collection<Long>, recycler: RecyclerView) {
-        highlighted += ids
-        recycler.postDelayed({
-            highlighted -= ids.toSet()
-            currentList.forEachIndexed { i, row -> if (row is TaskRow.Card && row.item.id in ids) notifyItemChanged(i) }
-        }, HIGHLIGHT_MS)
-    }
 
     override fun getItemViewType(position: Int) = if (getItem(position) is TaskRow.Header) TYPE_HEADER else TYPE_CARD
 
@@ -61,34 +47,13 @@ class TaskAdapter(
         }
     }
 
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-        val previous = payloads.filterIsInstance<TaskStatus>().lastOrNull()
-        onBindViewHolder(holder, position)
-        val row = getItem(position)
-        if (previous != null && holder is VH && row is TaskRow.Card) holder.animateStatus(previous, row.item.status)
-    }
-
-    inner class HeaderVH(private val h: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(h.root) {
+    class HeaderVH(private val h: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(h.root) {
         fun bind(row: TaskRow.Header) {
-            h.headerText.text = if (!row.collapsible) row.label else "${row.label}  ${if (row.expanded) "▾" else "▸"}"
-            h.headerText.minHeight = if (row.collapsible) (48 * h.root.resources.displayMetrics.density).toInt() else 0
-            h.headerText.gravity = android.view.Gravity.CENTER_VERTICAL
-            h.root.setOnClickListener(if (row.collapsible) View.OnClickListener { onToggleDone() } else null)
-            h.root.isClickable = row.collapsible
+            h.headerText.text = row.label
         }
     }
 
     inner class VH(private val b: ItemTaskBinding) : RecyclerView.ViewHolder(b.root) {
-        fun animateStatus(from: TaskStatus, to: TaskStatus) {
-            val ctx = b.root.context
-            ValueAnimator.ofArgb(UiColors.status(ctx, from).bg, UiColors.status(ctx, to).bg).apply {
-                duration = STATUS_ANIM_MS
-                interpolator = DecelerateInterpolator(1.5f)
-                addUpdateListener { b.statusButton.backgroundTintList = ColorStateList.valueOf(it.animatedValue as Int) }
-                start()
-            }
-        }
-
         fun bind(item: TaskItem) {
             val ctx = b.root.context
             val catColors = UiColors.category(ctx, item.category)
@@ -138,9 +103,6 @@ class TaskAdapter(
             b.statusButton.contentDescription = "상태: ${item.status.label}. 눌러서 상태 선택"
 
             b.root.alpha = if (done) 0.6f else 1f
-            val strong = item.id in highlighted
-            b.root.strokeWidth = ((if (strong) 2 else 1) * ctx.resources.displayMetrics.density).toInt()
-            b.root.strokeColor = UiColors.color(ctx, if (strong) R.color.md_primary else R.color.md_outline_soft)
             b.root.setOnClickListener { onClick(item) }
             b.statusButton.setOnClickListener { onStatusClick(it, item) }
             b.moreButton.setOnClickListener { onMoreClick(it, item) }
@@ -148,11 +110,8 @@ class TaskAdapter(
     }
 
     companion object {
-        private const val STATUS_ANIM_MS = 260L
-
         private const val TYPE_HEADER = 0
         private const val TYPE_CARD = 1
-        private const val HIGHLIGHT_MS = 2500L
 
         private val DIFF = object : DiffUtil.ItemCallback<TaskRow>() {
             override fun areItemsTheSame(a: TaskRow, b: TaskRow) = when {
@@ -161,8 +120,6 @@ class TaskAdapter(
                 else -> false
             }
             override fun areContentsTheSame(a: TaskRow, b: TaskRow) = a == b
-            override fun getChangePayload(a: TaskRow, b: TaskRow): Any? =
-                if (a is TaskRow.Card && b is TaskRow.Card && a.item.status != b.item.status) a.item.status else null
         }
     }
 }

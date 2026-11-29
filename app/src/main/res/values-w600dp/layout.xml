@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- 넓은 화면: 목록 2단, 입력 화면은 폭 제한 -->
-    <integer name="list_columns">2</integer>
-    <dimen name="form_side_padding">80dp</dimen>
-</resources>

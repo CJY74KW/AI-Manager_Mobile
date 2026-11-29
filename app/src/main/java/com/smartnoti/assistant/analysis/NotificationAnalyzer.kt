@@ -116,9 +116,6 @@ object NotificationAnalyzer {
 
     // ------------------------------------------------------------------ 기한
 
-    fun findDue(text: String, base: LocalDateTime): Due? =
-        combineDue(findDate(text, base.toLocalDate()), findTime(text), base)
-
     private fun combineDue(date: LocalDate?, time: LocalTime?, base: LocalDateTime): Due? {
         if (date == null && time == null) return null
         if (date == null) {
