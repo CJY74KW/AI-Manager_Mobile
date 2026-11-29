@@ -355,7 +355,7 @@ class ReviewActivity : AppCompatActivity() {
             .setPositiveButton("삭제") { _, _ ->
                 lifecycleScope.launch {
                     repo.deleteTask(t)
-                    startActivity(MainActivity.openTasksAfterDelete(this@ReviewActivity, t.id))
+                    startActivity(MainActivity.openTasks(this@ReviewActivity, "할 일을 삭제했어요"))
                     finish()
                 }
             }

@@ -18,9 +18,9 @@ import com.smartnoti.assistant.databinding.ItemTaskBinding
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.UiColors
 
-/** 할 일 목록의 한 줄: 기한 묶음 머리글 또는 할 일 카드 */
+/** 할 일 목록의 한 줄: 머리글(달력의 날짜 등) 또는 할 일 카드 */
 sealed interface TaskRow {
-    data class Header(val label: String, val collapsible: Boolean = false, val expanded: Boolean = true) : TaskRow
+    data class Header(val label: String) : TaskRow
     data class Card(val item: TaskItem) : TaskRow
 }
 
@@ -28,8 +28,7 @@ sealed interface TaskRow {
 class TaskAdapter(
     private val onClick: (TaskItem) -> Unit,
     private val onStatusClick: (View, TaskItem) -> Unit,
-    private val onMoreClick: (View, TaskItem) -> Unit,
-    private val onToggleDone: () -> Unit = {}
+    private val onMoreClick: (View, TaskItem) -> Unit
 ) : ListAdapter<TaskRow, RecyclerView.ViewHolder>(DIFF) {
 
     private val highlighted = mutableSetOf<Long>()
@@ -68,13 +67,9 @@ class TaskAdapter(
         if (previous != null && holder is VH && row is TaskRow.Card) holder.animateStatus(previous, row.item.status)
     }
 
-    inner class HeaderVH(private val h: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(h.root) {
+    class HeaderVH(private val h: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(h.root) {
         fun bind(row: TaskRow.Header) {
-            h.headerText.text = if (!row.collapsible) row.label else "${row.label}  ${if (row.expanded) "▾" else "▸"}"
-            h.headerText.minHeight = if (row.collapsible) (48 * h.root.resources.displayMetrics.density).toInt() else 0
-            h.headerText.gravity = android.view.Gravity.CENTER_VERTICAL
-            h.root.setOnClickListener(if (row.collapsible) View.OnClickListener { onToggleDone() } else null)
-            h.root.isClickable = row.collapsible
+            h.headerText.text = row.label
         }
     }
 

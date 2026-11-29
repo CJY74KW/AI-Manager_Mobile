@@ -12,32 +12,15 @@ data class AppEntry(val packageName: String, val label: String, val icon: Drawab
 /** 수집 대상 앱 선택 목록 */
 class AppAdapter(
     private val isSelected: (String) -> Boolean,
-    private val onToggle: (AppEntry, Boolean) -> Unit,
-    /** 필터 적용 후 (보이는 개수, 검색어) */
-    private val onFiltered: (Int, String) -> Unit = { _, _ -> }
+    private val onToggle: (AppEntry, Boolean) -> Unit
 ) : RecyclerView.Adapter<AppAdapter.VH>() {
 
-    private var source: List<AppEntry> = emptyList()
     private var items: List<AppEntry> = emptyList()
-    private var query = ""
 
+    /** 선택한 앱이 먼저 오도록 (켜고 끌 때는 순서를 바꾸지 않고 다시 열 때 반영) */
     fun setItems(list: List<AppEntry>) {
-        source = list.sortedByDescending { isSelected(it.packageName) }
-        applyFilter()
-    }
-
-    fun filter(q: String) {
-        query = q.trim()
-        applyFilter()
-    }
-
-    private fun applyFilter() {
-        // 선택한 앱이 먼저 오도록 (켜고 끌 때는 순서를 바꾸지 않고 다시 열 때 반영)
-        items = if (query.isEmpty()) source else source.filter {
-            it.label.contains(query, ignoreCase = true) || it.packageName.contains(query, ignoreCase = true)
-        }
+        items = list.sortedByDescending { isSelected(it.packageName) }
         notifyDataSetChanged()
-        onFiltered(items.size, query)
     }
 
     override fun getItemCount() = items.size

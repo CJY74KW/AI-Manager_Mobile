@@ -12,7 +12,6 @@ import android.view.View
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
-import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -89,8 +88,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private lateinit var chips: FilterChips<TaskStatus>
     private var all: List<TaskItem> = emptyList()
     private var filter: TaskStatus? = null
-    private var query = ""
-    private var doneExpanded = false
     private var newestCreated = -1L
     private lateinit var repo: Repository
 
@@ -103,11 +100,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         adapter = TaskAdapter(
             onClick = { openEditor(it) },
             onStatusClick = { anchor, task -> showStatusMenu(anchor, task) },
-            onMoreClick = { anchor, task -> showMenu(anchor, task) },
-            onToggleDone = {
-                doneExpanded = !doneExpanded
-                render()
-            }
+            onMoreClick = { anchor, task -> showMenu(anchor, task) }
         )
         binding.recycler.layoutManager =
             LinearLayoutManager(requireContext())
@@ -123,10 +116,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             listOf(null to "전체") + TaskStatus.entries.map { it to it.label }
         ) { selected ->
             filter = selected
-            render()
-        }
-        binding.searchInput.doAfterTextChanged {
-            query = it?.toString()?.trim().orEmpty()
             render()
         }
 
@@ -338,32 +327,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         popup.show()
     }
 
-    /** 기한 임박 순 묶음. 완료한 일은 맨 아래에 접어 둔다 */
-    private fun buildRows(list: List<TaskItem>): List<TaskRow> {
-        val (done, open) = list.partition { it.status == TaskStatus.DONE }
-        val rows = mutableListOf<TaskRow>()
-        open.groupBy { item ->
-            val days = item.dueAt?.let { DateText.daysLeft(it) }
-            when {
-                days == null -> "기한 없음"
-                days < 0 -> "기한 지남"
-                days == 0 -> "오늘"
-                days <= 7 -> "7일 안"
-                else -> "나중"
-            }
-        }.forEach { (label, items) ->
-            rows += TaskRow.Header(label)
-            items.forEach { rows += TaskRow.Card(it) }
-        }
-        if (done.isNotEmpty()) {
-            val onlyDone = filter == TaskStatus.DONE || query.isNotEmpty()
-            val expanded = onlyDone || doneExpanded
-            rows += TaskRow.Header("완료 ${done.size}개", collapsible = !onlyDone, expanded = expanded)
-            if (expanded) done.forEach { rows += TaskRow.Card(it) }
-        }
-        return rows
-    }
-
     private fun confirmDelete(task: TaskItem) {
         MaterialAlertDialogBuilder(requireContext())
             .setTitle("할 일을 삭제할까요?")
@@ -371,10 +334,8 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             .setNegativeButton("취소", null)
             .setPositiveButton("삭제") { _, _ ->
                 viewLifecycleOwner.lifecycleScope.launch {
-                    val deleted = repo.deleteTask(task)
-                    (activity as? MainActivity)?.showMessage("할 일을 삭제했어요", "되돌리기") {
-                        lifecycleScope.launch { repo.restoreTask(deleted) }
-                    }
+                    repo.deleteTask(task)
+                    (activity as? MainActivity)?.showMessage("할 일을 삭제했어요")
                 }
             }
             .show()
@@ -383,12 +344,9 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     private fun render() {
         val b = _binding ?: return
         renderCalendar()
-        val shown = all.filter {
-            (filter == null || it.status == filter) && (query.isEmpty() || it.title.contains(query, ignoreCase = true))
-        }
-        adapter.submitList(buildRows(shown))
-        // 할 일이 적을 때는 검색창을 숨겨 공간을 아낀다
-        b.searchLayout.visibility = if (all.size >= SEARCH_MIN || query.isNotEmpty()) View.VISIBLE else View.GONE
+        // 기한순 (DB 조회 순서 그대로)
+        val shown = all.filter { filter == null || it.status == filter }
+        adapter.submitList(shown.map { TaskRow.Card(it) })
         chips.updateCounts { key -> all.count { key == null || it.status == key } }
 
         val active = all.count { it.status != TaskStatus.DONE }
@@ -399,10 +357,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         val empty = shown.isEmpty()
         b.emptyView.visibility = if (empty) View.VISIBLE else View.GONE
         if (empty) {
-            if (query.isNotEmpty()) {
-                b.emptyTitle.text = "‘$query’ 검색 결과가 없어요"
-                b.emptyBody.text = "다른 제목으로 찾아 보세요."
-            } else if (all.isEmpty()) {
+            if (all.isEmpty()) {
                 b.emptyTitle.text = "저장한 할 일이 없어요"
                 b.emptyBody.text = "알림함에서 알림을 검토해 할 일로 저장하거나\n‘할 일 추가’로 직접 만들어 보세요."
             } else {
@@ -420,7 +375,6 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     }
 
     companion object {
-        private const val SEARCH_MIN = 5
         private const val KEY_DATE = "calendar_date"
         private const val KEY_MONTH = "calendar_month"
     }
