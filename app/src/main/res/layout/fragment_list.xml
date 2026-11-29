@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 알림함 / 할 일 목록 공통 레이아웃: 필터 칩 + RecyclerView + 빈 화면 -->
+<!-- 할 일 목록: 상태 필터 칩 + RecyclerView + 빈 화면 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"

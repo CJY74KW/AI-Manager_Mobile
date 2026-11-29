@@ -345,7 +345,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         if (empty) {
             if (all.isEmpty()) {
                 b.emptyTitle.text = "저장한 할 일이 없어요"
-                b.emptyBody.text = "알림함에서 알림을 검토해 할 일로 저장하거나\n‘할 일 추가’로 직접 만들어 보세요."
+                b.emptyBody.text = "‘할 일 추가’로 직접 만들어 보세요."
             } else {
                 b.emptyTitle.text = "‘${filter?.label}’ 상태인 할 일이 없어요"
                 b.emptyBody.text = "다른 상태를 선택해 보세요."

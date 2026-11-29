@@ -12,7 +12,7 @@ import com.smartnoti.assistant.R
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.ItemEventBinding
-import com.smartnoti.assistant.databinding.ItemInboxHeaderBinding
+import com.smartnoti.assistant.databinding.ItemSectionHeaderBinding
 import com.smartnoti.assistant.databinding.ItemTaskBinding
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.DeviceEvent
@@ -66,7 +66,7 @@ class TaskAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
-            TYPE_HEADER -> HeaderVH(ItemInboxHeaderBinding.inflate(inflater, parent, false))
+            TYPE_HEADER -> HeaderVH(ItemSectionHeaderBinding.inflate(inflater, parent, false))
             TYPE_EVENT -> EventVH(ItemEventBinding.inflate(inflater, parent, false))
             else -> VH(ItemTaskBinding.inflate(inflater, parent, false))
         }
@@ -87,7 +87,7 @@ class TaskAdapter(
         }
     }
 
-    class HeaderVH(private val h: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(h.root) {
+    class HeaderVH(private val h: ItemSectionHeaderBinding) : RecyclerView.ViewHolder(h.root) {
         fun bind(row: TaskRow.Header) {
             h.headerText.text = row.label
         }
@@ -122,13 +122,6 @@ class TaskAdapter(
                 UiColors.applyPill(b.dDayPill, colors)
             } else {
                 b.dDayPill.visibility = View.GONE
-            }
-
-            if (item.sourceApp.isNullOrBlank()) {
-                b.sourceText.visibility = View.GONE
-            } else {
-                b.sourceText.visibility = View.VISIBLE
-                b.sourceText.text = "출처 · ${item.sourceApp}"
             }
 
             // 진행 상태는 분류(채운 배지)와 겹치지 않게 테두리 + 점 모양으로 표시

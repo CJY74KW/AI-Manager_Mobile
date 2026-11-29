@@ -13,7 +13,7 @@
         android:background="?android:attr/colorBackground"
         app:navigationContentDescription="뒤로"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="할 일 등록 검토" />
+        app:title="할 일" />
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
@@ -27,105 +27,6 @@
             android:paddingHorizontal="16dp"
             android:paddingBottom="24dp">
 
-            <!-- 원문 알림 -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/sourceCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:visibility="gone">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_bell" />
-
-                        <TextView
-                            android:id="@+id/sourceApp"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_weight="1"
-                            android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
-                            android:textColor="@color/text_muted" />
-
-                        <TextView
-                            android:id="@+id/sourceTime"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                            android:textColor="@color/text_muted" />
-                    </LinearLayout>
-
-                    <!-- 접으면 한 줄 요약, 누르면 전체 원문 -->
-                    <TextView
-                        android:id="@+id/sourceTitle"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textAppearance="@style/TextAppearance.Material3.TitleSmall" />
-
-                    <TextView
-                        android:id="@+id/sourceBody"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textAppearance="@style/TextAppearance.SmartNoti.Body" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- 알림이 바뀐 경우: 무엇이 바뀌었는지 + 적용 -->
-            <LinearLayout
-                android:id="@+id/updateBox"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_extract"
-                android:backgroundTint="@color/warn_bg"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="12dp"
-                android:paddingEnd="4dp"
-                android:paddingVertical="4dp"
-                android:visibility="gone">
-
-                <TextView
-                    android:id="@+id/updateNotice"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:drawablePadding="8dp"
-                    android:textAppearance="@style/TextAppearance.Material3.BodyMedium"
-                    android:textColor="@color/warn_fg"
-                    app:drawableStartCompat="@drawable/ic_refresh"
-                    app:drawableTint="@color/warn_fg" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/applyButton"
-                    style="@style/Widget.Material3.Button.TextButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="48dp"
-                    android:text="적용"
-                    android:textColor="@color/warn_fg" />
-            </LinearLayout>
-
             <!-- 편집 폼 -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
@@ -136,19 +37,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:padding="16dp">
-
-                    <TextView
-                        android:id="@+id/autoBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginBottom="6dp"
-                        android:drawablePadding="6dp"
-                        android:text="알림에서 자동 입력했어요. 확인해 주세요"
-                        android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
-                        android:textColor="?attr/colorPrimary"
-                        android:visibility="gone"
-                        app:drawableStartCompat="@drawable/ic_sparkle"
-                        app:drawableTint="?attr/colorPrimary" />
 
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/titleLayout"
@@ -211,29 +99,12 @@
                             android:text="일반" />
                     </com.google.android.material.chip.ChipGroup>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="기한"
-                            android:textAppearance="@style/TextAppearance.SmartNoti.Section" />
-
-                        <TextView
-                            android:id="@+id/dueHint"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="기한을 찾지 못했어요 · 직접 입력하세요"
-                            android:textAppearance="@style/TextAppearance.Material3.LabelSmall"
-                            android:textColor="@color/warn_fg"
-                            android:visibility="gone" />
-                    </LinearLayout>
+                        android:text="기한"
+                        android:textAppearance="@style/TextAppearance.SmartNoti.Section" />
 
                     <LinearLayout
                         android:layout_width="match_parent"

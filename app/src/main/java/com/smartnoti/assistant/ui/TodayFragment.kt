@@ -37,7 +37,7 @@ import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.FragmentTodayBinding
-import com.smartnoti.assistant.databinding.ItemInboxHeaderBinding
+import com.smartnoti.assistant.databinding.ItemSectionHeaderBinding
 import com.smartnoti.assistant.databinding.ItemPlanBinding
 import com.smartnoti.assistant.databinding.ViewTodayHeaderBinding
 import com.smartnoti.assistant.util.ClickGuard
@@ -290,7 +290,7 @@ class PlanAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         return if (viewType == 0) {
-            HeaderVH(ItemInboxHeaderBinding.inflate(inflater, parent, false))
+            HeaderVH(ItemSectionHeaderBinding.inflate(inflater, parent, false))
         } else {
             VH(ItemPlanBinding.inflate(inflater, parent, false))
         }
@@ -303,7 +303,7 @@ class PlanAdapter(
         }
     }
 
-    class HeaderVH(val b: ItemInboxHeaderBinding) : RecyclerView.ViewHolder(b.root)
+    class HeaderVH(val b: ItemSectionHeaderBinding) : RecyclerView.ViewHolder(b.root)
 
     inner class VH(private val b: ItemPlanBinding) : RecyclerView.ViewHolder(b.root) {
         fun bind(item: PlanItem) {

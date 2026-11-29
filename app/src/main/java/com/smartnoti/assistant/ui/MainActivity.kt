@@ -3,29 +3,20 @@ package com.smartnoti.assistant.ui
 import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
-import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.snackbar.Snackbar
 import com.smartnoti.assistant.R
 import com.smartnoti.assistant.briefing.Briefing
-import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.databinding.ActivityMainBinding
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.Prefs
-import com.smartnoti.assistant.util.TestNotifier
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** 메인 화면: 하단 탭으로 오늘 / 알림함 / 할 일 전환 */
+/** 메인 화면: 하단 탭으로 오늘 / 할 일 전환 */
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
@@ -39,7 +30,6 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        TestNotifier.ensureChannel(this)
         Briefing.ensureChannel(this)
         Briefing.schedule(this) // 매일 아침 브리핑 예약 (설정이 꺼져 있으면 취소)
 
@@ -49,7 +39,6 @@ class MainActivity : AppCompatActivity() {
                 true
             } else false
         }
-        binding.bannerButton.setOnClickListener { NotificationAccess.openListenerSettings(this) }
 
         setupFragments(savedInstanceState)
 
@@ -61,30 +50,12 @@ class MainActivity : AppCompatActivity() {
             if (!ClickGuard.allow()) return@setOnClickListener
             if (currentTab == R.id.nav_today) {
                 startActivity(ReviewActivity.newTask(this, LocalDate.now()))
-            } else if (currentTab == R.id.nav_inbox) {
-                if (supportFragmentManager.findFragmentByTag(TestNotificationSheet.TAG) == null) {
-                    TestNotificationSheet().show(supportFragmentManager, TestNotificationSheet.TAG)
-                }
             } else {
                 val tasks = supportFragmentManager.findFragmentByTag(TAG_TASKS) as? TasksFragment
                 startActivity(ReviewActivity.newTask(this, tasks?.dateForNewTask))
             }
         }
 
-        // 알림함 탭에 미등록 알림 개수 배지
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                Repository.get(this@MainActivity).candidates.observeNewCount().collect { count ->
-                    if (count > 0) {
-                        binding.bottomNav.getOrCreateBadge(R.id.nav_inbox).number = count
-                    } else {
-                        binding.bottomNav.removeBadge(R.id.nav_inbox)
-                    }
-                }
-            }
-        }
-
-        NotificationAccess.requestRebind(this)
         if (savedInstanceState == null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 !NotificationAccess.canPostNotifications(this)
@@ -101,7 +72,6 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState == null) {
             fm.beginTransaction()
                 .add(R.id.fragmentContainer, TodayFragment(), TAG_TODAY)
-                .add(R.id.fragmentContainer, InboxFragment(), TAG_INBOX)
                 .add(R.id.fragmentContainer, TasksFragment(), TAG_TASKS)
                 .commitNow()
         }
@@ -116,31 +86,11 @@ class MainActivity : AppCompatActivity() {
         TABS.forEach { (id, tag) ->
             fm.findFragmentByTag(tag)?.let { if (id == tabId) tx.show(it) else tx.hide(it) }
         }
-        when (tabId) {
-            R.id.nav_inbox -> {
-                binding.fab.text = "테스트 알림"
-                binding.fab.setIconResource(R.drawable.ic_send)
-                styleFab(secondary = true) // 시연용 기능은 보조 버튼 모양
-            }
-            else -> {
-                binding.fab.text = "할 일 추가"
-                binding.fab.setIconResource(R.drawable.ic_add)
-                styleFab(secondary = false)
-            }
-        }
         tx.commit()
         // 하단 탭 리스너에서 호출된 경우 다시 선택하면 리스너가 재귀 호출되므로 건너뜀
         if (!fromNav && binding.bottomNav.selectedItemId != tabId) {
             binding.bottomNav.menu.findItem(tabId)?.isChecked = true
         }
-    }
-
-    private fun styleFab(secondary: Boolean) {
-        val bg = ContextCompat.getColor(this, if (secondary) R.color.md_card else R.color.md_primary)
-        val fg = ContextCompat.getColor(this, if (secondary) R.color.md_primary else R.color.md_on_primary)
-        binding.fab.backgroundTintList = ColorStateList.valueOf(bg)
-        binding.fab.setTextColor(fg)
-        binding.fab.iconTint = ColorStateList.valueOf(fg)
     }
 
     /** 처음 실행할 때 한 번만 두 탭의 관계를 알려 준다 */
@@ -160,7 +110,6 @@ class MainActivity : AppCompatActivity() {
         when (intent.getStringExtra(EXTRA_TAB)) {
             TAB_TODAY -> showTab(R.id.nav_today)
             TAB_TASKS -> showTab(R.id.nav_tasks)
-            TAB_INBOX -> showTab(R.id.nav_inbox)
         }
         intent.getStringExtra(EXTRA_MESSAGE)?.let { showMessage(it) }
         intent.removeExtra(EXTRA_TAB)
@@ -177,12 +126,6 @@ class MainActivity : AppCompatActivity() {
         bar.show()
     }
 
-    override fun onResume() {
-        super.onResume()
-        binding.permissionBanner.visibility =
-            if (NotificationAccess.isListenerEnabled(this)) View.GONE else View.VISIBLE
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_TAB, currentTab)
@@ -190,16 +133,14 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG_TODAY = "today"
-        private const val TAG_INBOX = "inbox"
         private const val TAG_TASKS = "tasks"
         private const val KEY_TAB = "tab"
         private const val UNDO_DURATION_MS = 5000
         const val EXTRA_TAB = "extra_tab"
         const val EXTRA_MESSAGE = "extra_message"
         const val TAB_TASKS = "tasks"
-        const val TAB_INBOX = "inbox"
         const val TAB_TODAY = "today"
-        private val TABS = listOf(R.id.nav_today to TAG_TODAY, R.id.nav_inbox to TAG_INBOX, R.id.nav_tasks to TAG_TASKS)
+        private val TABS = listOf(R.id.nav_today to TAG_TODAY, R.id.nav_tasks to TAG_TASKS)
 
         /** 아침 브리핑 알림을 누르면 오늘 탭으로 */
         fun openToday(context: Context): Intent =
@@ -212,12 +153,6 @@ class MainActivity : AppCompatActivity() {
             Intent(context, MainActivity::class.java)
                 .putExtra(EXTRA_TAB, TAB_TASKS)
                 .putExtra(EXTRA_MESSAGE, message)
-                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-
-        /** 수집한 알림을 보러 알림함 탭으로 가는 Intent (알림 탭 시) */
-        fun openInbox(context: Context): Intent =
-            Intent(context, MainActivity::class.java)
-                .putExtra(EXTRA_TAB, TAB_INBOX)
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
     }
 }
