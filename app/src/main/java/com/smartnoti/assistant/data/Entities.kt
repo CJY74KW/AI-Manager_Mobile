@@ -19,3 +19,14 @@ data class TaskItem(
     /** 어디서 하는 일인지 (아침 브리핑에 표시). DB v2 에서 추가 */
     @ColumnInfo(defaultValue = "''") val location: String = ""
 )
+
+/**
+ * 사용자가 '오늘' 탭에서 끌어서 정한 계획 순서 한 칸. DB v4 에서 추가.
+ * day = "2026-12-01", itemKey = "TASK:12" / "EVENT:345", position = 0 부터.
+ */
+@Entity(tableName = "plan_order", primaryKeys = ["day", "itemKey"])
+data class PlanOrder(
+    val day: String,
+    val itemKey: String,
+    val position: Int
+)

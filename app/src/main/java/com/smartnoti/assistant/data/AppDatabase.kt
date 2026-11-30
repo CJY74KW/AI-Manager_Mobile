@@ -9,10 +9,11 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /** 기기 내부 SQLite 데이터베이스 (Room) */
-@Database(entities = [TaskItem::class], version = 3, exportSchema = false)
+@Database(entities = [TaskItem::class, PlanOrder::class], version = 4, exportSchema = false)
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
+    abstract fun planOrderDao(): PlanOrderDao
 
     companion object {
         /** v2: 할 일에 장소(location) 추가. 기존 데이터는 그대로 두고 빈 값으로 채운다 */
@@ -44,6 +45,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v4: '오늘' 탭에서 끌어서 바꾼 계획 순서를 저장하는 표. 할 일 데이터는 건드리지 않는다 */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `plan_order` (`day` TEXT NOT NULL, `itemKey` TEXT NOT NULL, " +
+                        "`position` INTEGER NOT NULL, PRIMARY KEY(`day`, `itemKey`))"
+                )
+            }
+        }
+
         @Volatile
         private var instance: AppDatabase? = null
 
@@ -53,7 +64,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "smart_noti.db"
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3).build().also { instance = it }
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
             }
     }
 }

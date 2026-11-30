@@ -20,12 +20,31 @@
         android:layout_marginTop="4dp"
         android:textAppearance="@style/TextAppearance.Material3.BodyLarge" />
 
-    <TextView
-        android:id="@+id/ruleText"
+    <!-- 순서 안내 + 내가 바꾼 순서를 처음 순서로 되돌리기 -->
+    <LinearLayout
+        android:id="@+id/orderRow"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:textAppearance="@style/TextAppearance.SmartNoti.Meta" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/ruleText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textAppearance="@style/TextAppearance.SmartNoti.Meta" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/resetOrderButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginStart="4dp"
+            android:text="자동 순서로"
+            android:visibility="gone" />
+    </LinearLayout>
 
     <!-- 아침 브리핑 설정 -->
     <LinearLayout

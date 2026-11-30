@@ -11,6 +11,7 @@
     android:focusable="true">
 
     <LinearLayout
+        android:id="@+id/planContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -88,5 +89,14 @@
             android:contentDescription="완료로 표시"
             app:icon="@drawable/ic_check_circle"
             app:iconTint="@color/text_muted" />
+
+        <!-- 끌어서 순서 바꾸기 손잡이 (카드를 길게 눌러도 된다) -->
+        <ImageView
+            android:id="@+id/dragHandle"
+            android:layout_width="40dp"
+            android:layout_height="48dp"
+            android:contentDescription="끌어서 순서 바꾸기"
+            android:scaleType="center"
+            android:src="@drawable/ic_drag_handle" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>
