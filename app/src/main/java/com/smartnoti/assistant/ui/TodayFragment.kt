@@ -36,6 +36,7 @@ import com.smartnoti.assistant.briefing.DailyPlanner.Group
 import com.smartnoti.assistant.briefing.DailyPlanner.Kind
 import com.smartnoti.assistant.briefing.DailyPlanner.PlanItem
 import com.smartnoti.assistant.data.Category
+import com.smartnoti.assistant.data.PlanCheck
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
@@ -52,6 +53,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -66,6 +68,8 @@ import java.util.Locale
  * 오늘 탭: 오늘 할 일(내 할 일 + 기기 캘린더 일정)을 한 줄로 1, 2, 3 … 순서로.
  * 처음 순서는 [DailyPlanner] 규칙을 따르고, 카드를 끌어서(손잡이 또는 길게 누르기) 우선순위를 직접 바꿀 수 있다.
  * 바꾼 순서는 SQLite 의 plan_order 표에 날짜별로 저장되고, 아침 브리핑도 그 순서를 따른다.
+ * 시간이 지나도 카드 모양은 바뀌지 않고, 완료 여부는 맨 오른쪽 체크로만 나타낸다
+ * (할 일 → tasks.status, 캘린더 일정 → plan_check 표).
  */
 class TodayFragment : Fragment(R.layout.fragment_today) {
 
@@ -84,6 +88,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
     /** 오늘 날짜. 자정이 지나면 바뀌고, 그날의 저장된 순서를 다시 읽는다 */
     private val today = MutableStateFlow(LocalDate.now())
     private var order: List<String> = emptyList()
+    private var checked: Set<String> = emptySet()
     private var orderDay: LocalDate? = null
 
     /** 끄는 중에는 목록을 새로 그리지 않는다 (손가락 아래 카드가 바뀌지 않게) */
@@ -119,7 +124,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         _header = header
         adapter = PlanAdapter(
             onClick = ::open,
-            onDone = ::complete,
+            onToggleDone = ::toggleDone,
             onStartDrag = { touchHelper.startDrag(it) },
             onMoveBy = ::moveBy
         )
@@ -146,19 +151,25 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
                 }
             }
         }
-        // 오늘 날짜의 저장된 순서 (SQLite plan_order)
+        // 오늘 날짜의 저장된 순서(plan_order)와 일정 완료 체크(plan_check)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 today.flatMapLatest { day ->
-                    repo.planOrder.observe(day.toString()).map { rows -> day to rows.map { it.itemKey } }
-                }.collect { (day, keys) ->
+                    combine(
+                        repo.planOrder.observe(day.toString()),
+                        repo.planCheck.observe(day.toString())
+                    ) { orderRows, checkRows ->
+                        Triple(day, orderRows.map { it.itemKey }, checkRows.map { it.itemKey }.toSet())
+                    }
+                }.collect { (day, keys, checks) ->
                     orderDay = day
                     order = keys
+                    checked = checks
                     render()
                 }
             }
         }
-        // 시간이 지나면 '진행 중', '끝남'이 바뀌므로 1분마다 다시 정리. 날짜가 바뀌면 일정과 순서도 다시 읽는다
+        // 날짜가 바뀌었는지, 요약의 '다음 약속'이 바뀌었는지 1분마다 확인 (카드 모양은 시간에 따라 바뀌지 않는다)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
@@ -212,18 +223,22 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         }
         renderPending = false
         val now = LocalDateTime.now()
-        // 어제 저장한 순서가 오늘 할 일에 잘못 얹히지 않도록, 날짜가 맞을 때만 쓴다
-        val savedOrder = if (orderDay == now.toLocalDate()) order else emptyList()
-        val plan = DailyPlanner.plan(tasks, events, now, order = savedOrder)
+        // 어제 저장한 순서·체크가 오늘 항목에 잘못 얹히지 않도록, 날짜가 맞을 때만 쓴다
+        val sameDay = orderDay == now.toLocalDate()
+        val plan = DailyPlanner.plan(
+            tasks, events, now,
+            order = if (sameDay) order else emptyList(),
+            checked = if (sameDay) checked else emptySet()
+        )
         val remaining = plan.remaining
 
         header.dateTitle.text = now.format(DATE_TITLE)
         header.summaryText.text = when {
-            plan.items.isEmpty() && plan.doneToday > 0 -> "오늘 할 일을 모두 끝냈어요 (${plan.doneToday}개 완료)"
             plan.items.isEmpty() -> "오늘은 꼭 해야 할 일이 없어요"
-            remaining.isEmpty() -> "오늘 계획이 모두 지나갔어요"
+            remaining.isEmpty() -> "오늘 할 일을 모두 끝냈어요 (${plan.doneCount}개 완료)"
             else -> buildString {
-                append("오늘 할 일 ${remaining.size}개")
+                append("남은 일 ${remaining.size}개")
+                if (plan.doneCount > 0) append(" · 완료 ${plan.doneCount}개")
                 plan.nextAppointment?.let { next ->
                     append(" · 다음 약속 ").append(next.timeLabel.substringBefore("–")).append(' ').append(next.title)
                 }
@@ -368,12 +383,24 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         }
     }
 
-    private fun complete(item: PlanItem) {
-        val previous = item.status ?: return
+    /** 맨 오른쪽 체크: 완료 ↔ 미완료 */
+    private fun toggleDone(item: PlanItem) {
+        val day = LocalDate.now().toString()
         viewLifecycleOwner.lifecycleScope.launch {
-            repo.tasks.updateStatus(item.refId, TaskStatus.DONE, System.currentTimeMillis())
-            (activity as? MainActivity)?.showMessage("‘${item.title}’ 완료!", "되돌리기") {
-                lifecycleScope.launch { repo.tasks.updateStatus(item.refId, previous, System.currentTimeMillis()) }
+            when (item.kind) {
+                // 내 할 일은 할 일 탭과 같은 상태(완료)를 쓴다
+                Kind.TASK -> repo.tasks.updateStatus(
+                    item.refId,
+                    if (item.done) TaskStatus.TODO else TaskStatus.DONE,
+                    System.currentTimeMillis()
+                )
+                // 캘린더 일정은 읽기 전용이라 앱 DB 에 체크만 기록한다
+                Kind.EVENT -> if (item.done) {
+                    repo.planCheck.delete(day, item.key)
+                } else {
+                    repo.planCheck.deleteBefore(day)
+                    repo.planCheck.insert(PlanCheck(day, item.key))
+                }
             }
         }
     }
@@ -393,7 +420,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
 /** 오늘 계획 목록: 순번 카드. 끌어서 순서를 바꾸므로 목록을 직접 들고 있다 */
 class PlanAdapter(
     private val onClick: (PlanItem) -> Unit,
-    private val onDone: (PlanItem) -> Unit,
+    private val onToggleDone: (PlanItem) -> Unit,
     private val onStartDrag: (RecyclerView.ViewHolder) -> Unit,
     private val onMoveBy: (position: Int, delta: Int) -> Unit
 ) : RecyclerView.Adapter<PlanAdapter.VH>() {
@@ -497,12 +524,10 @@ class PlanAdapter(
                 b.sourceTag.setCompoundDrawablesRelative(dot, null, null, null)
             }
 
-            val canComplete = item.kind == Kind.TASK && item.status != TaskStatus.DONE
-            b.doneButton.visibility = if (canComplete) View.VISIBLE else View.GONE
-            b.doneButton.setOnClickListener { onDone(item) }
-            // 끝난 일정도 자리는 그대로, 흐리게만.
-            // 카드(itemView) 자체의 alpha 는 목록 애니메이션이 1 로 되돌리므로 안쪽 내용에 준다
-            b.planContent.alpha = if (item.ended) 0.5f else 1f
+            // 완료 여부는 맨 오른쪽 체크로만 보여 준다 (시간이 지나도 카드 모양은 그대로)
+            b.doneCheck.isChecked = item.done
+            b.doneCheck.contentDescription = "${item.title} 완료"
+            b.doneCheck.setOnClickListener { onToggleDone(item) }
             b.planCard.setOnClickListener { onClick(item) }
 
             // 손잡이를 누르는 즉시 끌기 시작

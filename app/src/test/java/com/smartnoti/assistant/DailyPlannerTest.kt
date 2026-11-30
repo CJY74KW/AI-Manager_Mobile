@@ -45,6 +45,7 @@ class DailyPlannerTest {
             task("팀 회의", Category.SCHEDULE, ms(1, 15), true, location = "도서관 스터디룸"),
             task("밀린 레포트", Category.SUBMIT, prevMs(30, 23), true),
             task("이미 끝낸 퀴즈", Category.SUBMIT, ms(1, 12), true, status = TaskStatus.DONE),
+            task("어제 끝낸 일", Category.SUBMIT, prevMs(30, 12), true, status = TaskStatus.DONE),
             task("내일 할 일", Category.SUBMIT, ms(2, 12), true),
             task("기한 없는 일", Category.GENERAL, null, false)
         )
@@ -56,26 +57,28 @@ class DailyPlannerTest {
 
         val plan = DailyPlanner.plan(tasks, events, now, zone)
 
-        // 끝난 일정(아침 운동)도 따로 떼지 않고 시간 약속 안 제자리(시각 순)에 남는다
+        // 오늘 끝낸 퀴즈도 빠지지 않고 제자리(마감 시각 순)에 체크된 채로 남는다
         assertEquals(
             listOf(
                 "밀린 레포트", "아침 운동", "알고리즘 수업", "팀 회의",
-                "운영체제 과제 제출", "발표 자료 검토", "일반 공지 확인", "창립기념일"
+                "이미 끝낸 퀴즈", "운영체제 과제 제출", "발표 자료 검토", "일반 공지 확인", "창립기념일"
             ),
             plan.items.map { it.title }
         )
-        assertEquals((1..8).toList(), plan.items.map { it.rank })
+        assertEquals((1..9).toList(), plan.items.map { it.rank })
         assertEquals(Group.OVERDUE, plan.items[0].group)
-        assertTrue(plan.items[1].ended)
-        assertEquals("06:30–07:30 끝남", plan.items[1].timeLabel)
+        assertEquals("기한 지남 · 11월 30일 23:00", plan.items[0].timeLabel)
+        // 이미 끝난 시각의 일정도 문구가 바뀌지 않는다
+        assertEquals("06:30–07:30", plan.items[1].timeLabel)
         assertEquals("09:00–10:30", plan.items[2].timeLabel)
         assertEquals("공학관 301", plan.items[2].location)
-        assertEquals("18:00까지", plan.items[4].timeLabel)
-        assertEquals("오늘까지", plan.items[5].timeLabel)
-        assertEquals(Group.ALL_DAY, plan.items[7].group)
+        assertTrue(plan.items[4].done)
+        assertEquals("18:00까지", plan.items[5].timeLabel)
+        assertEquals("오늘까지", plan.items[6].timeLabel)
+        assertEquals(Group.ALL_DAY, plan.items[8].group)
 
-        assertEquals(7, plan.remaining.size)
-        assertEquals(1, plan.doneToday)
+        assertEquals(8, plan.remaining.size)
+        assertEquals(1, plan.doneCount)
         assertEquals("알고리즘 수업", plan.nextAppointment?.title)
         assertFalse(plan.customOrder)
     }
@@ -91,20 +94,32 @@ class DailyPlannerTest {
     }
 
     @Test
-    fun ongoingEventAndMissedMeetingStayInAppointments() {
-        val at = LocalDateTime.of(2026, 12, 1, 9, 30)
-        val tasks = listOf(task("아침 회의", Category.SCHEDULE, ms(1, 9), true))
+    fun passingTimeDoesNotChangeItems() {
+        val tasks = listOf(
+            task("아침 회의", Category.SCHEDULE, ms(1, 9), true),
+            task("과제 제출", Category.SUBMIT, ms(1, 12), true)
+        )
         val events = listOf(event("알고리즘 수업", ms(1, 9), ms(1, 10, 30)))
-        val plan = DailyPlanner.plan(tasks, events, at, zone)
-        assertEquals(listOf("아침 회의", "알고리즘 수업"), plan.items.map { it.title })
-        assertEquals(listOf(1, 2), plan.items.map { it.rank })
+        val morning = DailyPlanner.plan(tasks, events, now, zone)
+        val evening = DailyPlanner.plan(tasks, events, LocalDateTime.of(2026, 12, 1, 20, 0), zone)
 
-        val missed = plan.items[0]
-        assertEquals(Group.TIMED, missed.group)
-        assertTrue(missed.ended)
-        assertEquals("09:00 지남", missed.timeLabel)
-        assertEquals("09:00–10:30 · 진행 중", plan.items[1].timeLabel)
-        assertEquals(listOf("알고리즘 수업"), plan.remaining.map { it.title })
+        // 아침이든 저녁이든 묶음·문구·순서가 같다. 마감이 지난 오늘 할 일도 '기한 지남'으로 바뀌지 않는다
+        assertEquals(morning.items, evening.items)
+        assertEquals(listOf("09:00", "09:00–10:30", "12:00까지"), evening.items.map { it.timeLabel })
+        assertEquals(listOf(Group.TIMED, Group.TIMED, Group.DUE_TODAY), evening.items.map { it.group })
+        // 요약의 '다음 약속'만 시각을 본다
+        assertEquals("아침 회의", morning.nextAppointment?.title)
+        assertNull(evening.nextAppointment)
+    }
+
+    @Test
+    fun checkedEventIsDoneAndLeavesRemaining() {
+        val e1 = event("알고리즘 수업", ms(1, 9), ms(1, 10, 30))
+        val e2 = event("저녁 약속", ms(1, 19), ms(1, 21))
+        val plan = DailyPlanner.plan(emptyList(), listOf(e1, e2), now, zone, checked = setOf("EVENT:${e1.eventId}"))
+        assertEquals(listOf(true, false), plan.items.map { it.done })
+        assertEquals(listOf("저녁 약속"), plan.remaining.map { it.title })
+        assertEquals("저녁 약속", plan.nextAppointment?.title)
     }
 
     @Test

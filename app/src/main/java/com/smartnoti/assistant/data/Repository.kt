@@ -7,6 +7,7 @@ class Repository private constructor(context: Context) {
     private val db = AppDatabase.get(context)
     val tasks: TaskDao = db.taskDao()
     val planOrder: PlanOrderDao = db.planOrderDao()
+    val planCheck: PlanCheckDao = db.planCheckDao()
 
     suspend fun deleteTask(task: TaskItem) = tasks.delete(task)
 

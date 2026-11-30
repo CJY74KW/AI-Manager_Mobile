@@ -63,3 +63,24 @@ abstract class PlanOrderDao {
         insertAll(keys.mapIndexed { i, key -> PlanOrder(day, key, i) })
     }
 }
+
+/** '오늘' 탭에서 캘린더 일정에 한 완료 체크 */
+@Dao
+interface PlanCheckDao {
+    @Query("SELECT * FROM plan_check WHERE day = :day")
+    fun observe(day: String): Flow<List<PlanCheck>>
+
+    /** 아침 브리핑(백그라운드)용 한 번 조회 */
+    @Query("SELECT * FROM plan_check WHERE day = :day")
+    suspend fun get(day: String): List<PlanCheck>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(row: PlanCheck)
+
+    @Query("DELETE FROM plan_check WHERE day = :day AND itemKey = :itemKey")
+    suspend fun delete(day: String, itemKey: String)
+
+    /** 지난 날의 체크는 다시 쓰지 않으므로 지운다 */
+    @Query("DELETE FROM plan_check WHERE day < :day")
+    suspend fun deleteBefore(day: String)
+}
