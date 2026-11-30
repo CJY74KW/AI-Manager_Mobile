@@ -7,4 +7,4 @@
     android:clipToPadding="false"
     android:paddingHorizontal="12dp"
     android:paddingTop="4dp"
-    android:paddingBottom="96dp" />
+    android:paddingBottom="24dp" />

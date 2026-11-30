@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.View
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.snackbar.Snackbar
@@ -14,7 +15,6 @@ import com.smartnoti.assistant.databinding.ActivityMainBinding
 import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.NotificationAccess
 import com.smartnoti.assistant.util.Prefs
-import java.time.LocalDate
 
 /** 메인 화면: 하단 탭으로 오늘 / 할 일 전환 */
 class MainActivity : AppCompatActivity() {
@@ -46,14 +46,11 @@ class MainActivity : AppCompatActivity() {
             showTab(item.itemId, fromNav = true)
             true
         }
+        // '할 일 추가'는 할 일 탭에만 있다 (오늘 탭에서는 숨김)
         binding.fab.setOnClickListener {
             if (!ClickGuard.allow()) return@setOnClickListener
-            if (currentTab == R.id.nav_today) {
-                startActivity(ReviewActivity.newTask(this, LocalDate.now()))
-            } else {
-                val tasks = supportFragmentManager.findFragmentByTag(TAG_TASKS) as? TasksFragment
-                startActivity(ReviewActivity.newTask(this, tasks?.dateForNewTask))
-            }
+            val tasks = supportFragmentManager.findFragmentByTag(TAG_TASKS) as? TasksFragment
+            startActivity(ReviewActivity.newTask(this, tasks?.dateForNewTask))
         }
 
         if (savedInstanceState == null) {
@@ -87,6 +84,7 @@ class MainActivity : AppCompatActivity() {
             fm.findFragmentByTag(tag)?.let { if (id == tabId) tx.show(it) else tx.hide(it) }
         }
         tx.commit()
+        binding.fab.visibility = if (tabId == R.id.nav_tasks) View.VISIBLE else View.GONE
         // 하단 탭 리스너에서 호출된 경우 다시 선택하면 리스너가 재귀 호출되므로 건너뜀
         if (!fromNav && binding.bottomNav.selectedItemId != tabId) {
             binding.bottomNav.menu.findItem(tabId)?.isChecked = true
@@ -118,7 +116,8 @@ class MainActivity : AppCompatActivity() {
 
     fun showMessage(message: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
         val bar = Snackbar.make(binding.coordinator, message, Snackbar.LENGTH_LONG)
-        bar.anchorView = binding.fab
+        // 할 일 추가 버튼이 보일 때만 그 위에 띄운다 (오늘 탭에서는 버튼이 없다)
+        if (binding.fab.visibility == View.VISIBLE) bar.anchorView = binding.fab
         if (actionLabel != null && action != null) {
             bar.setAction(actionLabel) { action() }
             bar.duration = UNDO_DURATION_MS // 되돌리기처럼 눌러야 하는 동작은 기본(약 2.75초)보다 길게
