@@ -78,10 +78,16 @@ object Briefing {
     suspend fun post(context: Context): Boolean {
         if (!NotificationAccess.canPostNotifications(context)) return false
         ensureChannel(context)
-        val tasks = Repository.get(context).tasks.getAll()
-        val events = DeviceCalendar.eventsOn(context, LocalDate.now())
-        val plan = DailyPlanner.plan(tasks, events, LocalDateTime.now())
-        val ranked = plan.ranked
+        val repo = Repository.get(context)
+        val today = LocalDate.now()
+        val tasks = repo.tasks.getAll()
+        val events = DeviceCalendar.eventsOn(context, today)
+        // '오늘' 탭에서 끌어서 정한 순서가 있으면 그 순서대로 알린다
+        val order = repo.planOrder.get(today.toString()).map { it.itemKey }
+        val checked = repo.planCheck.get(today.toString()).map { it.itemKey }.toSet()
+        // 완료 체크한 것은 빼고, 남은 일만 알린다
+        val plan = DailyPlanner.plan(tasks, events, LocalDateTime.now(), order = order, checked = checked)
+        val ranked = plan.remaining
 
         val title = if (ranked.isEmpty()) "오늘은 꼭 해야 할 일이 없어요" else "오늘 꼭 할 일 ${ranked.size}개"
         val first = ranked.firstOrNull()?.let { DailyPlanner.line(it) }

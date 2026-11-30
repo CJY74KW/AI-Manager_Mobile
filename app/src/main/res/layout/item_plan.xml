@@ -11,6 +11,7 @@
     android:focusable="true">
 
     <LinearLayout
+        android:id="@+id/planContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -46,16 +47,34 @@
                 android:maxLines="2"
                 android:textAppearance="@style/TextAppearance.SmartNoti.CardTitle" />
 
-            <TextView
-                android:id="@+id/planTime"
-                android:layout_width="wrap_content"
+            <!-- 언제 + 출처(분류 / 캘린더 이름) -->
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:drawablePadding="4dp"
+                android:layout_marginTop="4dp"
                 android:gravity="center_vertical"
-                android:textAppearance="@style/TextAppearance.SmartNoti.Meta"
-                app:drawableStartCompat="@drawable/ic_schedule_small"
-                app:drawableTint="@color/text_muted" />
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/planTime"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:drawablePadding="4dp"
+                    android:gravity="center_vertical"
+                    android:maxLines="1"
+                    android:textAppearance="@style/TextAppearance.SmartNoti.Meta"
+                    app:drawableStartCompat="@drawable/ic_schedule_small"
+                    app:drawableTint="@color/text_muted" />
+
+                <TextView
+                    android:id="@+id/sourceTag"
+                    style="@style/Widget.SmartNoti.Pill"
+                    android:layout_marginStart="8dp"
+                    android:drawablePadding="4dp"
+                    android:ellipsize="end"
+                    android:maxWidth="120dp"
+                    android:maxLines="1" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/planPlace"
@@ -71,22 +90,21 @@
                 app:drawableTint="@color/text_muted" />
         </LinearLayout>
 
-        <TextView
-            android:id="@+id/sourceTag"
-            style="@style/Widget.SmartNoti.Pill"
-            android:layout_marginStart="8dp"
-            android:drawablePadding="4dp"
-            android:maxWidth="96dp"
-            android:ellipsize="end"
-            android:maxLines="1" />
+        <!-- 끌어서 순서 바꾸기 손잡이 (카드를 길게 눌러도 된다) -->
+        <ImageView
+            android:id="@+id/dragHandle"
+            android:layout_width="36dp"
+            android:layout_height="48dp"
+            android:contentDescription="끌어서 순서 바꾸기"
+            android:scaleType="center"
+            android:src="@drawable/ic_drag_handle" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/doneButton"
-            style="@style/Widget.Material3.Button.IconButton"
+        <!-- 맨 오른쪽: 완료 여부만 나타내는 체크 -->
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/doneCheck"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:contentDescription="완료로 표시"
-            app:icon="@drawable/ic_check_circle"
-            app:iconTint="@color/text_muted" />
+            android:minWidth="48dp"
+            android:minHeight="48dp" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

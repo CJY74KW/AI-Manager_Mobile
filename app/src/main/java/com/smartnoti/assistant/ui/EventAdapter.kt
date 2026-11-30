@@ -1,14 +1,18 @@
 package com.smartnoti.assistant.ui
 
 import android.content.res.ColorStateList
+import android.graphics.Paint
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.recyclerview.widget.RecyclerView
+import com.smartnoti.assistant.data.TaskItem
+import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.ItemEventBinding
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.DeviceEvent
+import com.smartnoti.assistant.util.UiColors
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -64,4 +68,33 @@ fun ItemEventBinding.bindEvent(event: DeviceEvent, withDate: Boolean, onClick: (
     eventMeta.text = listOf(date, time, event.calendarName).filter { it.isNotBlank() }.joinToString(" · ")
     eventCard.contentDescription = "캘린더 일정, ${event.title}, ${eventMeta.text}"
     eventCard.setOnClickListener { onClick(event) }
+}
+
+/**
+ * 할 일을 일정 카드와 똑같은 모양으로 채우기 (할 일 탭의 목록 보기).
+ * 색 점 = 분류 색, 아랫줄 = 날짜 · 시각 · 분류 (· 진행 상태). 완료한 일은 제목에 줄을 긋는다.
+ * 길게 누르면 상태 바꾸기 · 캘린더에 추가 · 삭제 메뉴.
+ */
+fun ItemEventBinding.bindTask(
+    task: TaskItem,
+    onClick: (TaskItem) -> Unit,
+    onLongClick: (View, TaskItem) -> Unit
+) {
+    val ctx = root.context
+    ViewCompat.setBackgroundTintList(colorDot, ColorStateList.valueOf(UiColors.category(ctx, task.category).fg))
+    eventTitle.text = task.title
+    val done = task.status == TaskStatus.DONE
+    eventTitle.paintFlags = if (done) {
+        eventTitle.paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
+    } else {
+        eventTitle.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
+    }
+    val due = task.dueAt?.let { DateText.toDateTime(it) }
+    val date = due?.let { DateText.formatDate(it.toLocalDate()) } ?: "기한 없음"
+    val time = if (due != null && task.hasTime) DateText.formatTime(due.toLocalTime()) else ""
+    val status = if (task.status == TaskStatus.TODO) "" else task.status.label
+    eventMeta.text = listOf(date, time, task.category.label, status).filter { it.isNotBlank() }.joinToString(" · ")
+    eventCard.contentDescription = "할 일, ${task.title}, ${eventMeta.text}. 길게 누르면 메뉴"
+    eventCard.setOnClickListener { onClick(task) }
+    eventCard.setOnLongClickListener { onLongClick(it, task); true }
 }

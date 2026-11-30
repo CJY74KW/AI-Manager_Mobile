@@ -31,7 +31,6 @@ import com.smartnoti.assistant.util.ClickGuard
 import com.smartnoti.assistant.util.DateText
 import com.smartnoti.assistant.util.DeviceCalendar
 import com.smartnoti.assistant.util.DeviceEvent
-import com.smartnoti.assistant.util.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -100,7 +99,10 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             onClick = { openEditor(it) },
             onStatusClick = { anchor, task -> showStatusMenu(anchor, task) },
             onMoreClick = { anchor, task -> showMenu(anchor, task) },
-            onEventClick = { openEvent(it) }
+            onEventClick = { openEvent(it) },
+            // 목록 보기: 내 할 일도 캘린더 일정과 같은 모양으로
+            compact = true,
+            onLongClick = { anchor, task -> showListMenu(anchor, task) }
         )
         binding.recycler.layoutManager =
             LinearLayoutManager(requireContext())
@@ -154,12 +156,12 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         header.monthView.onMonthSwipe = { moveMonth(it) }
         header.monthView.onDayClick = { select(it) }
 
-        val list = Prefs.tasksAsList(requireContext())
+        // 앱을 새로 열면 항상 달력 보기로 시작. 화면 회전 등으로 다시 만들어질 때만 고른 보기를 이어 간다
+        val list = state?.getBoolean(KEY_AS_LIST) ?: false
         root.modeGroup.check(if (list) R.id.modeList else R.id.modeCalendar)
         showMode(list)
         root.modeGroup.addOnButtonCheckedListener { _, id, checked ->
             if (!checked) return@addOnButtonCheckedListener
-            Prefs.setTasksAsList(requireContext(), id == R.id.modeList)
             showMode(id == R.id.modeList)
         }
     }
@@ -267,6 +269,7 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
         super.onSaveInstanceState(outState)
         outState.putString(KEY_DATE, selectedDate.toString())
         outState.putString(KEY_MONTH, month.toString())
+        outState.putBoolean(KEY_AS_LIST, _root?.listPane?.root?.visibility == View.VISIBLE)
     }
 
     private fun openEditor(task: TaskItem) {
@@ -281,6 +284,31 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
             when (item.itemId) {
                 R.id.action_calendar -> CalendarHelper.addToCalendar(requireContext(), task)
                 R.id.action_delete -> confirmDelete(task)
+            }
+            true
+        }
+        popup.show()
+    }
+
+    /** 목록 보기에서 할 일을 길게 누르면: 상태 선택 + 캘린더에 추가 + 삭제 */
+    private fun showListMenu(anchor: View, task: TaskItem) {
+        val popup = PopupMenu(requireContext(), anchor)
+        TaskStatus.entries.forEachIndexed { i, status ->
+            popup.menu.add(GROUP_STATUS, i, i, status.label).apply {
+                isCheckable = true
+                isChecked = status == task.status
+            }
+        }
+        popup.menu.setGroupCheckable(GROUP_STATUS, true, true)
+        popup.menu.add(GROUP_ACTION, R.id.action_calendar, 10, "캘린더에 추가")
+        popup.menu.add(GROUP_ACTION, R.id.action_delete, 11, "삭제")
+        popup.setOnMenuItemClickListener { item ->
+            when {
+                item.groupId == GROUP_STATUS -> viewLifecycleOwner.lifecycleScope.launch {
+                    repo.tasks.updateStatus(task.id, TaskStatus.entries[item.itemId], System.currentTimeMillis())
+                }
+                item.itemId == R.id.action_calendar -> CalendarHelper.addToCalendar(requireContext(), task)
+                item.itemId == R.id.action_delete -> confirmDelete(task)
             }
             true
         }
@@ -346,6 +374,9 @@ class TasksFragment : Fragment(R.layout.fragment_tasks) {
     companion object {
         private const val KEY_DATE = "calendar_date"
         private const val KEY_MONTH = "calendar_month"
+        private const val KEY_AS_LIST = "tasks_as_list"
         private const val LIST_DAYS = 14L
+        private const val GROUP_STATUS = 1
+        private const val GROUP_ACTION = 2
     }
 }

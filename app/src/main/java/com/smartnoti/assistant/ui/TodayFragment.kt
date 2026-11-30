@@ -1,5 +1,6 @@
 package com.smartnoti.assistant.ui
 
+import android.annotation.SuppressLint
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -11,6 +12,7 @@ import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
@@ -23,8 +25,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.ConcatAdapter
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.smartnoti.assistant.R
@@ -33,11 +35,12 @@ import com.smartnoti.assistant.briefing.DailyPlanner
 import com.smartnoti.assistant.briefing.DailyPlanner.Group
 import com.smartnoti.assistant.briefing.DailyPlanner.Kind
 import com.smartnoti.assistant.briefing.DailyPlanner.PlanItem
+import com.smartnoti.assistant.data.Category
+import com.smartnoti.assistant.data.PlanCheck
 import com.smartnoti.assistant.data.Repository
 import com.smartnoti.assistant.data.TaskItem
 import com.smartnoti.assistant.data.TaskStatus
 import com.smartnoti.assistant.databinding.FragmentTodayBinding
-import com.smartnoti.assistant.databinding.ItemSectionHeaderBinding
 import com.smartnoti.assistant.databinding.ItemPlanBinding
 import com.smartnoti.assistant.databinding.ViewTodayHeaderBinding
 import com.smartnoti.assistant.util.ClickGuard
@@ -46,8 +49,13 @@ import com.smartnoti.assistant.util.DeviceEvent
 import com.smartnoti.assistant.util.Prefs
 import com.smartnoti.assistant.util.UiColors
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -57,8 +65,11 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
- * 오늘 탭: 오늘 꼭 해야 할 일(내 할 일 + 기기 캘린더 일정)을 한 화면에 1, 2, 3 … 순서로.
- * 순서 규칙은 [DailyPlanner] 에 있다.
+ * 오늘 탭: 오늘 할 일(내 할 일 + 기기 캘린더 일정)을 한 줄로 1, 2, 3 … 순서로.
+ * 처음 순서는 [DailyPlanner] 규칙을 따르고, 카드를 끌어서(손잡이 또는 길게 누르기) 우선순위를 직접 바꿀 수 있다.
+ * 바꾼 순서는 SQLite 의 plan_order 표에 날짜별로 저장되고, 아침 브리핑도 그 순서를 따른다.
+ * 시간이 지나도 카드 모양은 바뀌지 않고, 완료 여부는 맨 오른쪽 체크로만 나타낸다
+ * (할 일 → tasks.status, 캘린더 일정 → plan_check 표).
  */
 class TodayFragment : Fragment(R.layout.fragment_today) {
 
@@ -66,12 +77,23 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
     private var _header: ViewTodayHeaderBinding? = null
     private lateinit var adapter: PlanAdapter
     private lateinit var repo: Repository
+    private lateinit var touchHelper: ItemTouchHelper
 
     private var tasks: List<TaskItem> = emptyList()
     private var events: List<DeviceEvent> = emptyList()
     private var eventsDay: LocalDate? = null
     private var eventsJob: Job? = null
     private var observing = false
+
+    /** 오늘 날짜. 자정이 지나면 바뀌고, 그날의 저장된 순서를 다시 읽는다 */
+    private val today = MutableStateFlow(LocalDate.now())
+    private var order: List<String> = emptyList()
+    private var checked: Set<String> = emptySet()
+    private var orderDay: LocalDate? = null
+
+    /** 끄는 중에는 목록을 새로 그리지 않는다 (손가락 아래 카드가 바뀌지 않게) */
+    private var dragging = false
+    private var renderPending = false
 
     private val calendarObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) = loadEvents()
@@ -91,6 +113,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
             }
         }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val b = FragmentTodayBinding.bind(view)
         _binding = b
@@ -99,10 +122,18 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         b.todayRecycler.layoutManager = LinearLayoutManager(requireContext()) // 머리 화면 inflate 전에 필요
         val header = ViewTodayHeaderBinding.inflate(layoutInflater, b.todayRecycler, false)
         _header = header
-        adapter = PlanAdapter(onClick = ::open, onDone = ::complete)
+        adapter = PlanAdapter(
+            onClick = ::open,
+            onToggleDone = ::toggleDone,
+            onStartDrag = { touchHelper.startDrag(it) },
+            onMoveBy = ::moveBy
+        )
         b.todayRecycler.adapter = ConcatAdapter(SingleViewAdapter(header.root), adapter)
+        touchHelper = ItemTouchHelper(DragCallback()).also { it.attachToRecyclerView(b.todayRecycler) }
+
         header.briefingButton.setOnClickListener { showBriefingOptions() }
         header.sendNowButton.setOnClickListener { sendBriefingNow() }
+        header.resetOrderButton.setOnClickListener { resetOrder() }
 
         header.calendarStatus.setOnClickListener {
             if (!DeviceCalendar.hasPermission(requireContext())) {
@@ -120,11 +151,30 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
                 }
             }
         }
-        // 시간이 지나면 '진행 중', '지난 일정'이 바뀌므로 1분마다 다시 정리. 날짜가 바뀌면 일정도 다시 읽는다
+        // 오늘 날짜의 저장된 순서(plan_order)와 일정 완료 체크(plan_check)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                today.flatMapLatest { day ->
+                    combine(
+                        repo.planOrder.observe(day.toString()),
+                        repo.planCheck.observe(day.toString())
+                    ) { orderRows, checkRows ->
+                        Triple(day, orderRows.map { it.itemKey }, checkRows.map { it.itemKey }.toSet())
+                    }
+                }.collect { (day, keys, checks) ->
+                    orderDay = day
+                    order = keys
+                    checked = checks
+                    render()
+                }
+            }
+        }
+        // 날짜가 바뀌었는지, 요약의 '다음 약속'이 바뀌었는지 1분마다 확인 (카드 모양은 시간에 따라 바뀌지 않는다)
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 while (true) {
                     delay(60_000L)
+                    today.value = LocalDate.now()
                     if (eventsDay != LocalDate.now()) loadEvents() else render()
                 }
             }
@@ -133,6 +183,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
 
     override fun onResume() {
         super.onResume()
+        today.value = LocalDate.now()
         loadEvents()
         observeCalendar()
     }
@@ -166,16 +217,28 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
 
     private fun render() {
         val header = _header ?: return
+        if (dragging) {
+            renderPending = true
+            return
+        }
+        renderPending = false
         val now = LocalDateTime.now()
-        val plan = DailyPlanner.plan(tasks, events, now)
-        val ranked = plan.ranked
+        // 어제 저장한 순서·체크가 오늘 항목에 잘못 얹히지 않도록, 날짜가 맞을 때만 쓴다
+        val sameDay = orderDay == now.toLocalDate()
+        val plan = DailyPlanner.plan(
+            tasks, events, now,
+            order = if (sameDay) order else emptyList(),
+            checked = if (sameDay) checked else emptySet()
+        )
+        val remaining = plan.remaining
 
         header.dateTitle.text = now.format(DATE_TITLE)
         header.summaryText.text = when {
-            ranked.isEmpty() && plan.doneToday > 0 -> "오늘 할 일을 모두 끝냈어요 (${plan.doneToday}개 완료)"
-            ranked.isEmpty() -> "오늘은 꼭 해야 할 일이 없어요"
+            plan.items.isEmpty() -> "오늘은 꼭 해야 할 일이 없어요"
+            remaining.isEmpty() -> "오늘 할 일을 모두 끝냈어요 (${plan.doneCount}개 완료)"
             else -> buildString {
-                append("꼭 할 일 ${ranked.size}개")
+                append("남은 일 ${remaining.size}개")
+                if (plan.doneCount > 0) append(" · 완료 ${plan.doneCount}개")
                 plan.nextAppointment?.let { next ->
                     append(" · 다음 약속 ").append(next.timeLabel.substringBefore("–")).append(' ').append(next.title)
                 }
@@ -186,25 +249,93 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         } else {
             "아침 브리핑 꺼짐"
         }
-        header.ruleText.text = "순서: ${DailyPlanner.RULE}"
-        header.ruleText.visibility = if (ranked.size > 1) View.VISIBLE else View.GONE
+        header.ruleText.text = if (plan.customOrder) {
+            "내가 정한 순서 · 길게 누르거나 ≡ 를 끌어서 바꿔요"
+        } else {
+            "${DailyPlanner.RULE} · 길게 누르거나 ≡ 를 끌어서 순서를 바꿔요"
+        }
+        header.orderRow.visibility = if (plan.items.size > 1) View.VISIBLE else View.GONE
+        header.resetOrderButton.visibility = if (plan.customOrder) View.VISIBLE else View.GONE
 
         val connected = DeviceCalendar.hasPermission(requireContext())
         header.calendarStatus.text = "구글 캘린더 일정도 오늘 계획에 넣기 · 눌러서 연결"
         header.calendarStatus.visibility = if (connected) View.GONE else View.VISIBLE
 
-        val rows = mutableListOf<PlanRow>()
-        if (ranked.isNotEmpty()) {
-            rows += PlanRow.Header("꼭 할 일")
-            ranked.forEach { rows += PlanRow.Item(it) }
+        adapter.submit(plan.items)
+    }
+
+    /** 지금 화면의 순서를 오늘 날짜로 저장 */
+    private fun saveOrder() {
+        val keys = adapter.keys()
+        val day = LocalDate.now()
+        order = keys
+        orderDay = day
+        viewLifecycleOwner.lifecycleScope.launch { repo.planOrder.replace(day.toString(), keys) }
+    }
+
+    /** 접근성(화면 읽기) 동작: 한 칸 위/아래로 */
+    private fun moveBy(position: Int, delta: Int) {
+        val target = position + delta
+        if (position !in 0 until adapter.itemCount || target !in 0 until adapter.itemCount) return
+        adapter.move(position, target)
+        adapter.renumber()
+        saveOrder()
+    }
+
+    /** 내가 정한 순서를 지우고 처음(자동) 순서로. 되돌리기 가능 */
+    private fun resetOrder() {
+        val day = LocalDate.now().toString()
+        val previous = adapter.keys()
+        viewLifecycleOwner.lifecycleScope.launch {
+            repo.planOrder.clear(day)
+            (activity as? MainActivity)?.showMessage("처음 순서로 돌렸어요", "되돌리기") {
+                lifecycleScope.launch { repo.planOrder.replace(day, previous) }
+            }
         }
-        for (group in listOf(Group.ALL_DAY, Group.PASSED)) {
-            val items = plan.items.filter { it.group == group }
-            if (items.isEmpty()) continue
-            rows += PlanRow.Header(group.label)
-            items.forEach { rows += PlanRow.Item(it) }
+    }
+
+    private inner class DragCallback : ItemTouchHelper.Callback() {
+        private var moved = false
+
+        override fun getMovementFlags(rv: RecyclerView, vh: RecyclerView.ViewHolder): Int =
+            if (vh is PlanAdapter.VH) makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) else 0
+
+        override fun canDropOver(rv: RecyclerView, current: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder) =
+            target is PlanAdapter.VH
+
+        override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+            val from = vh.bindingAdapterPosition
+            val to = target.bindingAdapterPosition
+            if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+            adapter.move(from, to)
+            moved = true
+            return true
         }
-        adapter.submitList(rows)
+
+        override fun onSwiped(vh: RecyclerView.ViewHolder, direction: Int) = Unit
+
+        override fun isLongPressDragEnabled() = true
+
+        override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
+            super.onSelectedChanged(vh, actionState)
+            if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && vh is PlanAdapter.VH) {
+                dragging = true
+                moved = false
+                vh.setLifted(true)
+            }
+        }
+
+        override fun clearView(rv: RecyclerView, vh: RecyclerView.ViewHolder) {
+            super.clearView(rv, vh)
+            (vh as? PlanAdapter.VH)?.setLifted(false)
+            dragging = false
+            if (moved) {
+                moved = false
+                adapter.renumber()
+                saveOrder()
+            }
+            if (renderPending) render()
+        }
     }
 
     /** 아침 브리핑 시간 바꾸기 / 켜고 끄기 */
@@ -214,7 +345,7 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         val time = Prefs.briefingTime(context)
         MaterialAlertDialogBuilder(context)
             .setTitle("아침 브리핑")
-            .setMessage("매일 정한 시각에 오늘 꼭 할 일을 순서대로 알림으로 보내요.")
+            .setMessage("매일 정한 시각에 오늘 할 일을 내가 정한 순서대로 알림으로 보내요.")
             .setPositiveButton(if (enabled) "시간 바꾸기" else "켜기") { _, _ ->
                 TimePickerDialog(context, { _, h, m ->
                     Prefs.setBriefingTime(context, LocalTime.of(h, m))
@@ -252,12 +383,24 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
         }
     }
 
-    private fun complete(item: PlanItem) {
-        val previous = item.status ?: return
+    /** 맨 오른쪽 체크: 완료 ↔ 미완료 */
+    private fun toggleDone(item: PlanItem) {
+        val day = LocalDate.now().toString()
         viewLifecycleOwner.lifecycleScope.launch {
-            repo.tasks.updateStatus(item.refId, TaskStatus.DONE, System.currentTimeMillis())
-            (activity as? MainActivity)?.showMessage("‘${item.title}’ 완료!", "되돌리기") {
-                lifecycleScope.launch { repo.tasks.updateStatus(item.refId, previous, System.currentTimeMillis()) }
+            when (item.kind) {
+                // 내 할 일은 할 일 탭과 같은 상태(완료)를 쓴다
+                Kind.TASK -> repo.tasks.updateStatus(
+                    item.refId,
+                    if (item.done) TaskStatus.TODO else TaskStatus.DONE,
+                    System.currentTimeMillis()
+                )
+                // 캘린더 일정은 읽기 전용이라 앱 DB 에 체크만 기록한다
+                Kind.EVENT -> if (item.done) {
+                    repo.planCheck.delete(day, item.key)
+                } else {
+                    repo.planCheck.deleteBefore(day)
+                    repo.planCheck.insert(PlanCheck(day, item.key))
+                }
             }
         }
     }
@@ -274,54 +417,88 @@ class TodayFragment : Fragment(R.layout.fragment_today) {
     }
 }
 
-sealed interface PlanRow {
-    data class Header(val label: String) : PlanRow
-    data class Item(val item: PlanItem) : PlanRow
-}
-
-/** 오늘 계획 목록: 묶음 머리글 + 순번 카드 */
+/** 오늘 계획 목록: 순번 카드. 끌어서 순서를 바꾸므로 목록을 직접 들고 있다 */
 class PlanAdapter(
     private val onClick: (PlanItem) -> Unit,
-    private val onDone: (PlanItem) -> Unit
-) : ListAdapter<PlanRow, RecyclerView.ViewHolder>(DIFF) {
+    private val onToggleDone: (PlanItem) -> Unit,
+    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit,
+    private val onMoveBy: (position: Int, delta: Int) -> Unit
+) : RecyclerView.Adapter<PlanAdapter.VH>() {
 
-    override fun getItemViewType(position: Int) = if (getItem(position) is PlanRow.Header) 0 else 1
+    private var items: List<PlanItem> = emptyList()
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        val inflater = LayoutInflater.from(parent.context)
-        return if (viewType == 0) {
-            HeaderVH(ItemSectionHeaderBinding.inflate(inflater, parent, false))
+    override fun getItemCount() = items.size
+
+    fun keys(): List<String> = items.map { it.key }
+
+    fun submit(newItems: List<PlanItem>) {
+        val old = items
+        val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+            override fun getOldListSize() = old.size
+            override fun getNewListSize() = newItems.size
+            override fun areItemsTheSame(o: Int, n: Int) = old[o].key == newItems[n].key
+            override fun areContentsTheSame(o: Int, n: Int) = old[o] == newItems[n]
+        })
+        items = newItems
+        diff.dispatchUpdatesTo(this)
+    }
+
+    /** 끄는 동안 한 칸씩 옮긴다 */
+    fun move(from: Int, to: Int) {
+        val list = items.toMutableList()
+        list.add(to, list.removeAt(from))
+        items = list
+        notifyItemMoved(from, to)
+    }
+
+    /** 놓은 뒤 1, 2, 3 … 번호를 다시 매긴다 */
+    fun renumber() {
+        items = items.mapIndexed { i, item -> item.copy(rank = i + 1) }
+        notifyItemRangeChanged(0, items.size, PAYLOAD_RANK)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
+        VH(ItemPlanBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+    override fun onBindViewHolder(holder: VH, position: Int) = holder.bind(items[position])
+
+    override fun onBindViewHolder(holder: VH, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_RANK }) {
+            holder.bindRank(items[position])
         } else {
-            VH(ItemPlanBinding.inflate(inflater, parent, false))
+            holder.bind(items[position])
         }
     }
-
-    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (val row = getItem(position)) {
-            is PlanRow.Header -> (holder as HeaderVH).b.headerText.text = row.label
-            is PlanRow.Item -> (holder as VH).bind(row.item)
-        }
-    }
-
-    class HeaderVH(val b: ItemSectionHeaderBinding) : RecyclerView.ViewHolder(b.root)
 
     inner class VH(private val b: ItemPlanBinding) : RecyclerView.ViewHolder(b.root) {
+
+        private val restingElevation = b.planCard.cardElevation
+
+        /** 끄는 동안 카드를 살짝 들어 올린다 */
+        fun setLifted(lifted: Boolean) {
+            val density = b.root.resources.displayMetrics.density
+            b.planCard.cardElevation = if (lifted) restingElevation + 8 * density else restingElevation
+        }
+
+        fun bindRank(item: PlanItem) {
+            val ctx = b.root.context
+            b.rankText.text = item.rank.toString()
+            val (fg, bg) = when (item.group) {
+                Group.OVERDUE -> R.color.md_on_primary to R.color.danger
+                Group.TIMED -> R.color.md_on_primary to R.color.md_primary
+                else -> R.color.md_on_primary_container to R.color.md_primary_container
+            }
+            b.rankText.setTextColor(ContextCompat.getColor(ctx, fg))
+            ViewCompat.setBackgroundTintList(b.rankText, ColorStateList.valueOf(ContextCompat.getColor(ctx, bg)))
+            b.planCard.contentDescription = listOfNotNull(
+                "${item.rank}번", item.title, item.timeLabel, item.location.ifBlank { null }
+            ).joinToString(", ")
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
         fun bind(item: PlanItem) {
             val ctx = b.root.context
-            val rank = item.rank
-            if (rank != null) {
-                b.rankText.visibility = View.VISIBLE
-                b.rankText.text = rank.toString()
-                val (fg, bg) = when (item.group) {
-                    Group.OVERDUE -> R.color.md_on_primary to R.color.danger
-                    Group.TIMED -> R.color.md_on_primary to R.color.md_primary
-                    else -> R.color.md_on_primary_container to R.color.md_primary_container
-                }
-                b.rankText.setTextColor(ContextCompat.getColor(ctx, fg))
-                ViewCompat.setBackgroundTintList(b.rankText, ColorStateList.valueOf(ContextCompat.getColor(ctx, bg)))
-            } else {
-                b.rankText.visibility = View.INVISIBLE
-            }
+            bindRank(item)
 
             b.planTitle.text = item.title
             b.planTime.text = item.timeLabel
@@ -339,7 +516,7 @@ class PlanAdapter(
                 b.sourceTag.setCompoundDrawablesRelative(null, null, null, null)
             } else {
                 b.sourceTag.text = item.calendarName.ifBlank { "캘린더" }
-                UiColors.applyPill(b.sourceTag, UiColors.category(ctx, com.smartnoti.assistant.data.Category.GENERAL))
+                UiColors.applyPill(b.sourceTag, UiColors.category(ctx, Category.GENERAL))
                 val dot = ContextCompat.getDrawable(ctx, R.drawable.ic_status_dot)?.mutate()?.apply {
                     setTint(item.color ?: ContextCompat.getColor(ctx, R.color.md_primary))
                     setBounds(0, 0, dp(ctx, 8), dp(ctx, 8))
@@ -347,27 +524,36 @@ class PlanAdapter(
                 b.sourceTag.setCompoundDrawablesRelative(dot, null, null, null)
             }
 
-            val canComplete = item.kind == Kind.TASK && item.status != TaskStatus.DONE
-            b.doneButton.visibility = if (canComplete) View.VISIBLE else View.GONE
-            b.doneButton.setOnClickListener { onDone(item) }
-            b.planCard.alpha = if (item.group == Group.PASSED) 0.6f else 1f
-            b.planCard.contentDescription = listOfNotNull(
-                rank?.let { "${it}번" }, item.title, item.timeLabel, item.location.ifBlank { null }
-            ).joinToString(", ")
+            // 완료 여부는 맨 오른쪽 체크로만 보여 준다 (시간이 지나도 카드 모양은 그대로)
+            b.doneCheck.isChecked = item.done
+            b.doneCheck.contentDescription = "${item.title} 완료"
+            b.doneCheck.setOnClickListener { onToggleDone(item) }
             b.planCard.setOnClickListener { onClick(item) }
+
+            // 손잡이를 누르는 즉시 끌기 시작
+            b.dragHandle.setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) onStartDrag(this)
+                false
+            }
+
+            // 화면 읽기 사용자용: 위/아래로 옮기기
+            actionIds.forEach { ViewCompat.removeAccessibilityAction(b.planCard, it) }
+            actionIds = listOf(
+                ViewCompat.addAccessibilityAction(b.planCard, "위로 옮기기") { _, _ ->
+                    onMoveBy(bindingAdapterPosition, -1); true
+                },
+                ViewCompat.addAccessibilityAction(b.planCard, "아래로 옮기기") { _, _ ->
+                    onMoveBy(bindingAdapterPosition, 1); true
+                }
+            )
         }
+
+        private var actionIds: List<Int> = emptyList()
     }
 
     private fun dp(ctx: android.content.Context, v: Int) = (v * ctx.resources.displayMetrics.density).toInt()
 
     private companion object {
-        val DIFF = object : DiffUtil.ItemCallback<PlanRow>() {
-            override fun areItemsTheSame(a: PlanRow, b: PlanRow) = when {
-                a is PlanRow.Item && b is PlanRow.Item -> a.item.kind == b.item.kind && a.item.refId == b.item.refId
-                a is PlanRow.Header && b is PlanRow.Header -> a.label == b.label
-                else -> false
-            }
-            override fun areContentsTheSame(a: PlanRow, b: PlanRow) = a == b
-        }
+        const val PAYLOAD_RANK = "rank"
     }
 }

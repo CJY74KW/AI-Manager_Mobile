@@ -49,17 +49,23 @@ object TaskListRows {
         }
 }
 
-/** 할 일 목록 어댑터 */
+/**
+ * 할 일 목록 어댑터
+ * @param compact true 면 할 일도 캘린더 일정과 같은 한 줄 카드로 그린다 (목록 보기).
+ *                false 면 분류·D-day·상태 버튼이 있는 큰 카드 (달력 보기).
+ */
 class TaskAdapter(
     private val onClick: (TaskItem) -> Unit,
     private val onStatusClick: (View, TaskItem) -> Unit,
     private val onMoreClick: (View, TaskItem) -> Unit,
-    private val onEventClick: (DeviceEvent) -> Unit = {}
+    private val onEventClick: (DeviceEvent) -> Unit = {},
+    private val compact: Boolean = false,
+    private val onLongClick: (View, TaskItem) -> Unit = { _, _ -> }
 ) : ListAdapter<TaskRow, RecyclerView.ViewHolder>(DIFF) {
 
     override fun getItemViewType(position: Int) = when (getItem(position)) {
         is TaskRow.Header -> TYPE_HEADER
-        is TaskRow.Card -> TYPE_CARD
+        is TaskRow.Card -> if (compact) TYPE_COMPACT_TASK else TYPE_CARD
         is TaskRow.Event -> TYPE_EVENT
     }
 
@@ -68,6 +74,7 @@ class TaskAdapter(
         return when (viewType) {
             TYPE_HEADER -> HeaderVH(ItemSectionHeaderBinding.inflate(inflater, parent, false))
             TYPE_EVENT -> EventVH(ItemEventBinding.inflate(inflater, parent, false))
+            TYPE_COMPACT_TASK -> CompactTaskVH(ItemEventBinding.inflate(inflater, parent, false))
             else -> VH(ItemTaskBinding.inflate(inflater, parent, false))
         }
     }
@@ -75,7 +82,7 @@ class TaskAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val row = getItem(position)) {
             is TaskRow.Header -> (holder as HeaderVH).bind(row)
-            is TaskRow.Card -> (holder as VH).bind(row.item)
+            is TaskRow.Card -> if (holder is CompactTaskVH) holder.bind(row.item) else (holder as VH).bind(row.item)
             is TaskRow.Event -> (holder as EventVH).bind(row.event)
         }
     }
@@ -84,6 +91,14 @@ class TaskAdapter(
         fun bind(event: DeviceEvent) {
             b.sectionText.visibility = View.GONE
             b.bindEvent(event, withDate = true, onClick = onEventClick)
+        }
+    }
+
+    /** 일정 카드와 같은 모양의 할 일 */
+    inner class CompactTaskVH(private val b: ItemEventBinding) : RecyclerView.ViewHolder(b.root) {
+        fun bind(task: TaskItem) {
+            b.sectionText.visibility = View.GONE
+            b.bindTask(task, onClick, onLongClick)
         }
     }
 
@@ -146,6 +161,7 @@ class TaskAdapter(
         private const val TYPE_HEADER = 0
         private const val TYPE_CARD = 1
         private const val TYPE_EVENT = 2
+        private const val TYPE_COMPACT_TASK = 3
 
         private val DIFF = object : DiffUtil.ItemCallback<TaskRow>() {
             override fun areItemsTheSame(a: TaskRow, b: TaskRow) = when {
